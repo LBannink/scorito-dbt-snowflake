@@ -1,33 +1,113 @@
 version: 2
 
 models:
-  - name: silver_player_match
-    description: Links each Scorito player to an FBref player name per competition (manual override, exact, exact_transferred, fuzzy, or unmatched)
-    data_tests:
-      - unique:
-          column_name: "player_id || '|' || competition"
+  # ── FBref ────────────────────────────────────────────────────────────────────
+  - name: silver_fbref_stats
+    description: FBref season totals per player per team, six seasons of Eredivisie and Eerste Divisie
     columns:
-      - name: player_id
-        data_tests: [not_null]
-      - name: match_type
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [manual, exact, exact_transferred, fuzzy, unmatched]
+      - name: cleaned_name
+        description: Player name lowercased with accents and non-letters removed; the join key to Scorito
+      - name: competition
+        description: FBref league code (NED-Eredivisie, NED-Eerste Divisie)
+      - name: season
+        description: FBref season code, e.g. 2627 for 2026-2027
+
+  - name: silver_fbref_schedule
+    description: Current-season fixtures with final scores; only played matches
+    columns:
+      - name: game_id
+        description: FBref match key, '<date> <home>-<away>'; equals match_id in the other FBref models
+        data_tests: [not_null, unique]
+      - name: round
+        description: Matchday (speelronde)
+      - name: result
+        description: H home win, A away win, D draw
+
+  - name: silver_fbref_match_stats
+    description: Per-match player stats for the current season (minutes, goals, assists, penalties, cards)
+    columns:
+      - name: match_id
+        description: FBref match key, '<date> <home>-<away>'
+      - name: goals
+        description: Goals including penalties, excluding own goals
+      - name: played_45_min
+        description: Played 45 minutes or more; Scorito's threshold for playing time, result, clean sheet and goals conceded points
+
+  - name: silver_fbref_lineup
+    description: Per-match lineups; is_starter separates starters from substitutes for the pinch-hitter multiplier
 
   - name: silver_fbref_events
-    description: FBref match events for the current season; team is the side the event counts for
+    description: >
+      Per-match events for the current season. The only FBref source for own goals in these leagues,
+      because the summary match stats have no own-goal column.
     columns:
       - name: match_id
         data_tests: [not_null]
+      - name: team
+        description: The side the event counts for; for an own goal this is the opponent of the player
+      - name: player2
+        description: Assist provider for goals, player subbed off for substitutions
       - name: event_type
         data_tests:
           - accepted_values:
               arguments:
                 values: [goal, penalty_goal, own_goal, penalty_miss, yellow_card, red_card, yellow_red_card, substitute_in]
 
+  # ── Scorito ──────────────────────────────────────────────────────────────────
+  - name: silver_scorito_players
+    description: >
+      Scorito player registry. One row per club registration, so a player who transferred or was
+      re-registered appears more than once, and the position can differ per registration.
+    columns:
+      - name: player_id
+        description: Scorito player id, stable across clubs and seasons
+      - name: team_player_id
+        description: Id of one club registration; the highest is the current one
+      - name: position
+        description: 1 keeper, 2 defender, 4 midfielder, 8 forward
+
+  - name: silver_scorito_teams
+    description: Scorito club registry per competition
+
+  - name: silver_scorito_market_points
+    description: Scorito points per player for the current market (snapshot at scrape time)
+
+  - name: silver_scorito_history
+    description: Scorito points per player for every market, five seasons; the ground truth for reconciliation
+    columns:
+      - name: season
+        description: Season as '2026-2027' (note the different format from FBref's 2627)
+
+  - name: silver_match_results
+    description: Eredivisie match results from football-data.org, an independent check on FBref scores
+
+  # ── Integration ──────────────────────────────────────────────────────────────
+  - name: silver_player_match
+    description: >
+      Links each Scorito player to an FBref player name, one row per player per competition.
+      Tiers in order of precedence: manual override seed, exact name + similar team, exact name
+      (transferred), fuzzy name (Jaro-Winkler ≥ 85) + similar team, unmatched.
+    data_tests:
+      - unique:
+          column_name: "player_id || '|' || competition"
+    columns:
+      - name: player_id
+        data_tests: [not_null]
+      - name: fbref_cleaned_name
+        description: FBref name the player is matched to; the per-game models join on this
+      - name: name_similarity
+        description: Jaro-Winkler similarity of the names (100 for exact and manual)
+      - name: match_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [manual, exact, exact_transferred, fuzzy, unmatched]
+
   - name: silver_scorito_points_per_game
-    description: Reconstructed Scorito points per player per match, one row per FBref player per match
+    description: >
+      Scorito points reconstructed per player per match from FBref data, using Scorito's scoring rules.
+      Applies own goals from match events, mid-season position changes (seed position_changes) and
+      manual goal/assist/card corrections (seed goal_corrections).
     data_tests:
       - unique:
           column_name: "match_id || '|' || cleaned_name"
@@ -35,31 +115,48 @@ models:
       - name: match_id
         data_tests: [not_null]
       - name: round
+        description: Matchday; decides which position applies for players in position_changes
         data_tests: [not_null]
       - name: scorito_position
+        description: Scorito position for this match (1/2/4/8), after mid-season changes
         data_tests:
           - accepted_values:
               arguments:
                 values: [1, 2, 4, 8]
                 quote: false
       - name: pos_tier
+        description: Scoring tier from scorito_position, falling back to the FBref position when the player is unmatched
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: [keeper, defender, midfielder, forward]
+      - name: pinch_multiplier
+        description: 2 for a substitute playing under 45 minutes; doubles goals, assists, penalties and own goals
+      - name: team_goals_conceded
+        description: Goals conceded by the player's team over the whole match (Scorito does not count only time on the pitch)
       - name: pts_total_estimated
+        description: Sum of all pts_ columns; compare per season with silver_scorito_history
         data_tests: [not_null]
 
   - name: silver_scorito_reconciliation
-    description: Our estimated season points vs Scorito's official totals, one row per player per competition
+    description: >
+      Our estimated season points vs Scorito's official totals, one row per player per competition.
+      Tests fail on any unexplained Eredivisie difference.
     data_tests:
       - unique:
           column_name: "scorito_player_id || '|' || competition"
     columns:
+      - name: is_reserve_team
+        description: Jong teams; out of scope for now because their Scorito scoring differs systematically
+      - name: points_diff
+        description: Estimated minus Scorito points; positive means we estimate too high
       - name: status
+        description: exact, explained (diff documented in known_discrepancies), unexplained, or not_estimated
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: [exact, explained, unexplained, not_estimated]
+      - name: discrepancy_reason
+        description: Why an explained difference is accepted rather than corrected

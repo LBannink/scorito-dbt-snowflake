@@ -25,6 +25,7 @@ CONN_PARAMS = {
 
 TABLES = {
     "bronze_fbref_player_stats":     "data/fbref_player_stats.csv",
+    "bronze_fbref_schedule":         "data/fbref_schedule.csv",
     "bronze_fbref_match_stats":      "data/fbref_match_stats.csv",
     "bronze_fbref_lineup":           "data/fbref_lineup.csv",
     "bronze_fbref_events":           "data/fbref_events.csv",

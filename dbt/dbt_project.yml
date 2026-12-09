@@ -50,6 +50,9 @@ seeds:
 
 models:
   football_analytics:
+    +persist_docs:
+      relation: true
+      columns: true
     silver:
       +schema: silver
       +materialized: view
