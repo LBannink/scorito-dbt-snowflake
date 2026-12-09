@@ -49,11 +49,11 @@ def main():
         password=os.environ["SNOWFLAKE_PASSWORD"],
         warehouse=os.environ.get("SNOWFLAKE_WAREHOUSE", "COMPUTE_WH"),
         database="FOOTBALL",
-        schema="RAW_GOLD",
+        schema="GOLD",
         role=os.environ.get("SNOWFLAKE_ROLE", "ACCOUNTADMIN"),
     )
     cur = conn.cursor()
-    cur.execute("use schema FOOTBALL.RAW_GOLD")
+    cur.execute("use schema FOOTBALL.GOLD")
     out = {"exported_at": datetime.now(timezone.utc).isoformat(timespec="minutes")}
     for name, sql in QUERIES.items():
         cur.execute(sql.replace("gold.", ""))

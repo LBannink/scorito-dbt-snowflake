@@ -76,3 +76,19 @@ models:
     data_tests:
       - unique:
           column_name: "player_id || '|' || competition"
+
+exposures:
+  - name: spelers_zoeken
+    label: Spelers zoeken (scorito.lucasbannink.nl/spelers.html)
+    type: application
+    maturity: medium
+    url: https://scorito.lucasbannink.nl/spelers.html
+    description: >
+      Static player search page. export_gold.py writes these gold tables to JSON; the page shows points,
+      price and minutes per season and this season's points per category.
+    depends_on:
+      - ref('dim_player')
+      - ref('fct_player_season')
+      - ref('agg_player_points_breakdown')
+    owner:
+      name: Lucas Bannink

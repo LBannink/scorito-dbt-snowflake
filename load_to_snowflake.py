@@ -1,5 +1,5 @@
 """
-Load CSVs from data/ into Snowflake RAW schema.
+Load CSVs from data/ into Snowflake BRONZE schema.
 Run this after scraper.py, then run `dbt run` to build the marts.
 
 Usage:
@@ -19,7 +19,7 @@ CONN_PARAMS = {
     "password":      os.environ["SNOWFLAKE_PASSWORD"],
     "warehouse":     os.environ.get("SNOWFLAKE_WAREHOUSE", "COMPUTE_WH"),
     "database":      os.environ.get("SNOWFLAKE_DATABASE", "FOOTBALL"),
-    "schema":        "RAW",
+    "schema":        "BRONZE",
     "role":          os.environ.get("SNOWFLAKE_ROLE", "ACCOUNTADMIN"),
 }
 
@@ -40,8 +40,8 @@ TABLES = {
 def ensure_schema(cur):
     cur.execute("CREATE DATABASE IF NOT EXISTS FOOTBALL")
     cur.execute("USE DATABASE FOOTBALL")
-    cur.execute("CREATE SCHEMA IF NOT EXISTS RAW")
-    cur.execute("USE SCHEMA RAW")
+    cur.execute("CREATE SCHEMA IF NOT EXISTS BRONZE")
+    cur.execute("USE SCHEMA BRONZE")
 
 def load_table(conn, cur, table_name, csv_path):
     if not os.path.exists(csv_path):

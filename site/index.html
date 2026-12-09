@@ -177,6 +177,50 @@
   details.code .code-file { font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; color: var(--ink-2); margin: 10px 0 4px; }
   details.code pre { margin: 0; padding: 12px 14px; background: var(--chip); border-radius: 8px; overflow-x: auto; }
   details.code pre code { display: block; padding: 0; margin: 0; background: none; border: 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; line-height: 1.45; white-space: pre; }
+  /* generated lineage */
+  .lg-wrap { width: min(1460px, calc(100vw - 32px)); position: relative; left: 50%; transform: translateX(-50%); margin-top: 18px; }
+  .lg-card { padding: 16px 18px; }
+  .lg-scroll { overflow-x: auto; }
+  .lg-canvas { position: relative; margin: 0 auto; }
+  .lg-band { position: absolute; top: 0; bottom: 0; border-radius: 10px; background: var(--chip); opacity: 0.55; }
+  .lg-band-title { position: absolute; top: 8px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-2); font-weight: 600; }
+  .lg-band-title code { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .lg-sys { position: absolute; font-size: 0.7rem; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.06em; }
+  .lg-canvas svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  .lg-edge { fill: none; stroke: var(--axis); stroke-width: 1.2; transition: opacity .15s; }
+  .lg-edge.on { stroke: var(--accent); stroke-width: 2; }
+  .lg-node {
+    position: absolute; display: flex; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--ink-2); border-radius: 7px;
+    padding: 3px 8px; font: 11.5px/1.2 ui-monospace, "Cascadia Code", Consolas, monospace;
+    color: var(--ink); cursor: pointer; transition: opacity .15s, background .15s; overflow-wrap: anywhere;
+  }
+  .lg-node .lg-label { flex: 1; }
+  .lg-node.seed { border-style: dashed; }
+  .lg-node.source { border-color: var(--axis); }
+  .lg-node.gate { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .lg-node.exposure { border-color: var(--accent); background: var(--accent-wash); font-family: inherit; font-size: 12px; }
+  .lg-node.unused { border-style: dotted; color: var(--ink-2); }
+  .lg-node:hover, .lg-node:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .lg-node.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .lg-node.sel .lg-t { background: rgba(255,255,255,.25); color: #fff; }
+  .lg-node.up, .lg-node.down { border-color: var(--accent); background: var(--accent-wash); }
+  .lg-canvas.has-sel .lg-node:not(.sel):not(.up):not(.down) { opacity: 0.28; }
+  .lg-canvas.has-sel .lg-edge:not(.on) { opacity: 0.18; }
+  .lg-t { font: 600 10px/1 system-ui, sans-serif; background: var(--chip); color: var(--good); border-radius: 999px; padding: 3px 6px; white-space: nowrap; }
+  .lg-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; font-size: 0.82rem; color: var(--ink-2); }
+  .lg-legend span[class^="k-"]::before { content: ""; display: inline-block; width: 18px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--ink-2); }
+  .lg-legend .k-src::before { border-color: var(--axis) !important; }
+  .lg-legend .k-seed::before { border-style: dashed !important; }
+  .lg-legend .k-gate::before { border-color: var(--accent) !important; box-shadow: inset 3px 0 0 var(--accent); }
+  .lg-legend .k-unused::before { border-style: dotted !important; }
+  .lg-panel { margin-top: 14px; border-top: 1px solid var(--hair); padding-top: 14px; min-height: 120px; }
+  .lg-panel h3 { font-family: ui-monospace, Consolas, monospace; font-size: 1rem; }
+  .lg-panel .meta { font-size: 0.85rem; color: var(--ink-2); margin: 2px 0 8px; }
+  .lg-panel .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; font-size: 0.88rem; }
+  .lg-panel ul { margin: 4px 0 0; padding-left: 18px; }
+  .lg-panel li { font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem; }
+  .lg-panel li a { cursor: pointer; }
 </style>
 </head>
 <body>
@@ -244,54 +288,27 @@
 </section>
 
 <section id="architectuur">
-  <h2>Architectuur</h2>
-  <p class="muted">Medaillonlagen in Snowflake, transformaties en tests in dbt. In de
-    <a href="dbt-docs.html">dbt-documentatie</a> staan de volledige lineage-grafiek en elke kolom.</p>
-  <div class="lineage" aria-label="Datalineage van bronnen tot de kwaliteitspoort">
-    <div class="lane">
-      <div class="lane-title">Bronnen</div>
-      <div class="node">FBref (soccerdata): seizoensstats, wedstrijdstats, opstellingen, events, speelschema</div>
-      <div class="node">Scorito API: spelers, clubs, punten per markt</div>
-      <div class="node">football-data.org: uitslagen</div>
-    </div>
-    <div class="lane">
-      <div class="lane-title">Bronze · RAW</div>
-      <div class="node">bronze_fbref_match_stats</div>
-      <div class="node">bronze_fbref_events</div>
-      <div class="node">bronze_fbref_lineup / schedule / player_stats</div>
-      <div class="node">bronze_scorito_players / teams</div>
-      <div class="node">bronze_scorito_market_history</div>
-      <div class="node">bronze_match_results</div>
-    </div>
-    <div class="lane">
-      <div class="lane-title">Silver · opgeschoond</div>
-      <div class="node">silver_fbref_match_stats</div>
-      <div class="node">silver_fbref_events</div>
-      <div class="node">silver_fbref_lineup / schedule / stats</div>
-      <div class="node">silver_scorito_players / teams</div>
-      <div class="node">silver_scorito_history</div>
-      <div class="node seed">seeds: player_name_overrides, position_changes, goal_corrections, known_discrepancies, scorito_market_seasons</div>
-    </div>
-    <div class="lane">
-      <div class="lane-title">Silver · integratie</div>
-      <div class="node">silver_player_match</div>
-      <div class="node">silver_scorito_points_per_game</div>
-      <div class="node gate">silver_scorito_reconciliation</div>
-    </div>
-    <div class="lane">
-      <div class="lane-title">Gold · volgende stap</div>
-      <div class="node plan">punten per miljoen</div>
-      <div class="node plan">punten per categorie</div>
-      <div class="node plan">dashboard om een team te kiezen</div>
-    </div>
-  </div>
-  <div class="legend-row" aria-hidden="true">
-    <span>model of tabel</span>
-    <span class="l-seed">seed: bedrijfsregel in versiebeheer</span>
-    <span class="l-gate">kwaliteitspoort</span>
-    <span class="l-plan">gepland</span>
-  </div>
+  <h2>Architectuur en lineage</h2>
+  <p class="muted">Drie lagen, elk een eigen schema in Snowflake: <code>BRONZE</code> (ruwe data zoals geladen, plus de seeds),
+    <code>SILVER</code> (opgeschoond en geïntegreerd, views) en <code>GOLD</code> (sterschema voor gebruik, tabellen).
+    Deze boom is gegenereerd uit het dbt-manifest. <b>Klik op een tabel</b> om te zien waar de data vandaan komt en waar ze gebruikt wordt.</p>
 </section>
+<div class="lg-wrap">
+  <div class="card lg-card">
+    <div class="lg-scroll"><div class="lg-canvas" id="lg"></div></div>
+    <div class="lg-legend" aria-hidden="true">
+      <span class="k-src">bronze: ruwe brontabel</span>
+      <span class="k-seed">seed: bedrijfsregel in versiebeheer</span>
+      <span class="k-model">model</span>
+      <span class="k-gate">kwaliteitspoort</span>
+      <span class="k-unused">niet (meer) gebruikt</span>
+      <span><b class="lg-t">7</b> aantal tests</span>
+    </div>
+    <div class="lg-panel" id="lg-panel" aria-live="polite">
+      <p class="muted">Klik op een tabel voor de details. Klik op een lege plek om de selectie op te heffen.</p>
+    </div>
+  </div>
+</div>
 
 <!-- ─────────────────────────── Hoofdstuk 1 ─────────────────────────── -->
 <section id="data">
@@ -878,7 +895,7 @@ end as status</code></pre></details>
       <h3>Volgende stappen</h3>
       <ul>
         <li>Keuken Kampioen Divisie: 302 van 345 spelers van reguliere clubs exact; de Jong-teams worden anders gescoord en vallen nog buiten scope</li>
-        <li>Gold-laag: punten per miljoen en punten per categorie, met een dashboard om een team te kiezen</li>
+        <li>Wat de lineage als ongebruikt laat zien: <code>match_results</code> inzetten als onafhankelijke controle op de FBref-uitslagen, <code>scorito_teams</code> en seed <code>positions</code> opruimen</li>
         <li>Laden via Snowflake-stages en <code>COPY INTO</code> in plaats van pandas, en <code>dbt build</code> in CI</li>
       </ul>
     </div>
@@ -994,6 +1011,164 @@ barChart({
     { short: "Opta-kaarten", name: "Twee Opta-kaarten gedocumenteerd",  v: 0,  label: true, note: "verklaard, niet gecorrigeerd" },
   ],
 });
+
+// ── generated lineage (data from dbt manifest via build_lineage.py) ──────────────
+(function () {
+  const NODE_W = 144, NODE_H = 34, GAP_X = 28, ROW_H = 44, TOP = 40, PAD = 12, GROUP_GAP = 26;
+  const LAYERS = ["bronze", "silver", "gold", "use"];
+  const LAYER_TITLE = { bronze: "Bronze · <code>BRONZE</code>", silver: "Silver · <code>SILVER</code>", gold: "Gold · <code>GOLD</code>", use: "Gebruik" };
+  const SYSTEMS = ["FBref", "Scorito API", "football-data.org", "seed"];
+  const SYS_TITLE = { "FBref": "FBref", "Scorito API": "Scorito API", "football-data.org": "football-data.org", "seed": "Seeds" };
+  const KIND = { source: "brontabel", seed: "seed (CSV in git)", exposure: "toepassing" };
+  const GATES = new Set(["silver_scorito_reconciliation"]);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  fetch("data/lineage.json").then(r => r.json()).then(({ nodes, edges }) => {
+    const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+    nodes.forEach(n => { n.parents = []; n.children = []; });
+    edges.forEach(([p, c]) => { byId[p].children.push(c); byId[c].parents.push(p); });
+
+    // column = layer offset + longest path inside the layer
+    const local = {};
+    const depth = n => {
+      if (local[n.id] != null) return local[n.id];
+      const same = n.parents.map(p => byId[p]).filter(p => p.layer === n.layer);
+      return (local[n.id] = same.length ? 1 + Math.max(...same.map(depth)) : 0);
+    };
+    nodes.forEach(depth);
+    const width = {};
+    LAYERS.forEach(l => width[l] = 1 + Math.max(0, ...nodes.filter(n => n.layer === l).map(n => local[n.id])));
+    const offset = {}; let acc = 0;
+    LAYERS.forEach(l => { offset[l] = acc; acc += width[l]; });
+    nodes.forEach(n => n.col = offset[n.layer] + local[n.id]);
+    const ncols = acc;
+    const colX = c => PAD + c * (NODE_W + GAP_X);
+
+    const avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+    const sysLabels = [];
+    function layout(pass) {
+      // bronze: grouped per source system, ordered by where their children sit
+      let y = TOP; sysLabels.length = 0;
+      SYSTEMS.forEach(sys => {
+        const group = nodes.filter(n => n.col === 0 && n.system === sys);
+        if (!group.length) return;
+        if (pass > 0) group.sort((a, b) => (avg(a.children.map(c => byId[c].y)) ?? 1e9) - (avg(b.children.map(c => byId[c].y)) ?? 1e9));
+        else group.sort((a, b) => a.name.localeCompare(b.name));
+        sysLabels.push({ sys, y: y });
+        y += 16;
+        group.forEach(n => { n.y = y; y += ROW_H; });
+        y += GROUP_GAP - 16;
+      });
+      // other columns: as close as possible to the average height of their parents
+      for (let c = 1; c < ncols; c++) {
+        const col = nodes.filter(n => n.col === c);
+        col.forEach(n => n.want = avg(n.parents.map(p => byId[p].y)) ?? TOP);
+        col.sort((a, b) => a.want - b.want || a.name.localeCompare(b.name));
+        let prev = -1e9;
+        col.forEach(n => { n.y = Math.max(n.want, prev + ROW_H, TOP + 16); prev = n.y; });
+      }
+    }
+    layout(0); layout(1); layout(2);
+
+    const H = Math.max(...nodes.map(n => n.y)) + NODE_H + PAD;
+    const W = colX(ncols - 1) + NODE_W + PAD;
+    const canvas = document.getElementById("lg");
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+
+    // layer bands
+    LAYERS.forEach(l => {
+      const x0 = colX(offset[l]) - GAP_X / 2 + 4, x1 = colX(offset[l] + width[l] - 1) + NODE_W + GAP_X / 2 - 4;
+      const band = document.createElement("div");
+      band.className = "lg-band"; band.style.left = x0 + "px"; band.style.width = (x1 - x0) + "px";
+      canvas.appendChild(band);
+      const t = document.createElement("div");
+      t.className = "lg-band-title"; t.style.left = (x0 + 10) + "px"; t.innerHTML = LAYER_TITLE[l];
+      canvas.appendChild(t);
+    });
+    sysLabels.forEach(({ sys, y }) => {
+      const s = document.createElement("div");
+      s.className = "lg-sys"; s.style.left = colX(0) + "px"; s.style.top = y + "px"; s.textContent = SYS_TITLE[sys];
+      canvas.appendChild(s);
+    });
+
+    // edges
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("width", W); svg.setAttribute("height", H);
+    const paths = edges.map(([p, c]) => {
+      const a = byId[p], b = byId[c];
+      const x1 = colX(a.col) + NODE_W, y1 = a.y + NODE_H / 2, x2 = colX(b.col), y2 = b.y + NODE_H / 2;
+      const dx = Math.max(30, (x2 - x1) / 2);
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`);
+      path.setAttribute("class", "lg-edge");
+      svg.appendChild(path);
+      return { p, c, el: path };
+    });
+    canvas.appendChild(svg);
+
+    // nodes
+    nodes.forEach(n => {
+      const el = document.createElement("div");
+      const unused = n.kind !== "exposure" && n.children.length === 0 && !GATES.has(n.name) && n.layer !== "gold";
+      el.className = ["lg-node", n.kind, GATES.has(n.name) ? "gate" : "", unused ? "unused" : ""].join(" ");
+      el.style.left = colX(n.col) + "px"; el.style.top = n.y + "px";
+      el.style.width = NODE_W + "px"; el.style.minHeight = NODE_H + "px";
+      el.tabIndex = 0;
+      el.setAttribute("role", "button");
+      const label = n.kind === "exposure" ? "Spelers zoeken (website)" : n.name.replace(/^(bronze|silver)_/, "");
+      el.innerHTML = `<span class="lg-label">${esc(label).replace(/_/g, "_<wbr>")}</span>` + (n.tests ? `<span class="lg-t" title="${n.tests} tests">${n.tests}</span>` : "");
+      el.title = n.name;
+      el.addEventListener("click", e => { e.stopPropagation(); select(n.id); });
+      el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(n.id); } });
+      n.el = el; n.unused = unused;
+      canvas.appendChild(el);
+    });
+
+    const walk = (id, key, seen = new Set()) => {
+      byId[id][key].forEach(x => { if (!seen.has(x)) { seen.add(x); walk(x, key, seen); } });
+      return seen;
+    };
+    const panel = document.getElementById("lg-panel");
+    const list = ids => ids.length
+      ? "<ul>" + ids.map(i => `<li><a data-id="${esc(i)}">${esc(byId[i].kind === "exposure" ? "Spelers zoeken (website)" : byId[i].name)}</a></li>`).join("") + "</ul>"
+      : `<p class="muted" style="margin:4px 0 0">niets</p>`;
+
+    function select(id) {
+      const n = byId[id];
+      const up = walk(id, "parents"), down = walk(id, "children");
+      canvas.classList.add("has-sel");
+      nodes.forEach(m => {
+        m.el.classList.toggle("sel", m.id === id);
+        m.el.classList.toggle("up", up.has(m.id));
+        m.el.classList.toggle("down", down.has(m.id));
+      });
+      paths.forEach(({ p, c, el }) => el.classList.toggle("on",
+        ((c === id || up.has(c)) && up.has(p)) || ((p === id || down.has(p)) && down.has(c))));
+      const kind = KIND[n.kind] || (n.materialized === "view" ? "view" : "tabel");
+      const where = n.kind === "exposure"
+        ? `<a href="${esc(n.url)}">${esc(n.url)}</a>`
+        : `<code>FOOTBALL.${esc(n.schema)}.${esc(n.name.toUpperCase())}</code>`;
+      const ups = [...up].filter(i => byId[i].kind === "source" || byId[i].kind === "seed").length;
+      panel.innerHTML = `
+        <h3>${esc(n.kind === "exposure" ? "Spelers zoeken (website)" : n.name)}</h3>
+        <div class="meta">${where} · ${esc(kind)}${n.system && n.system !== "seed" ? " · bron: " + esc(n.system) : ""} · ${n.tests} tests${n.unused ? " · <b>wordt nergens gebruikt</b>" : ""}</div>
+        <p style="margin:0">${esc(n.description || "Geen beschrijving.")}</p>
+        <div class="cols">
+          <div><b>Leest direct uit</b> <span class="muted">(${up.size} tabellen upstream, waarvan ${ups} bron of seed)</span>${list(n.parents)}</div>
+          <div><b>Direct gebruikt door</b> <span class="muted">(${down.size} downstream)</span>${list(n.children)}</div>
+        </div>`;
+      panel.querySelectorAll("a[data-id]").forEach(a => a.addEventListener("click", () => select(a.dataset.id)));
+    }
+    canvas.addEventListener("click", () => {
+      canvas.classList.remove("has-sel");
+      nodes.forEach(m => m.el.classList.remove("sel", "up", "down"));
+      paths.forEach(p => p.el.classList.remove("on"));
+    });
+    select(nodes.find(n => n.name === "silver_scorito_points_per_game").id);
+  });
+})();
 </script>
 </body>
 </html>

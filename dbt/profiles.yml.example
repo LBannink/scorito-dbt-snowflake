@@ -9,6 +9,6 @@ football_analytics:
       role: ACCOUNTADMIN
       warehouse: COMPUTE_WH
       database: FOOTBALL
-      schema: raw
+      schema: bronze
       threads: 4
       client_session_keep_alive: false

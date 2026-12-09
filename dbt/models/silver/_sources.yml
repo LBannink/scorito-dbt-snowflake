@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: bronze
     database: FOOTBALL
-    schema: RAW
+    schema: BRONZE
     tables:
       - name: bronze_fbref_player_stats
         description: FBref season stats scraped via soccerdata — Eredivisie + KKD

@@ -14,6 +14,8 @@ clean-targets: ["target", "dbt_packages"]
 
 seeds:
   football_analytics:
+    # hand-maintained business rules are inputs, like the raw loads
+    +schema: bronze
     player_name_overrides:
       +column_types:
         scorito_player_id: integer
