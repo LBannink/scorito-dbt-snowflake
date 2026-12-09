@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="nl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scorito points on Snowflake + dbt — Lucas Bannink</title>
-<meta name="description" content="Reconstructing Scorito fantasy football points from public FBref data in Snowflake and dbt, and reconciling them to the last point.">
+<title>Scorito-punten met Snowflake + dbt — Lucas Bannink</title>
+<meta name="description" content="Scorito-punten tot op de punt nauwkeurig nagebouwd uit openbare FBref-wedstrijddata, met Snowflake en dbt.">
 <style>
   :root {
     color-scheme: light;
@@ -129,7 +129,7 @@
   .step-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
   .delta { font-size: 0.9rem; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .delta b { color: var(--good); }
-  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 6px 14px; margin-top: 12px; font-size: 0.95rem; }
+  .kv { display: grid; grid-template-columns: 104px 1fr; gap: 6px 14px; margin-top: 12px; font-size: 0.95rem; }
   .kv dt { color: var(--ink-2); }
   .kv dd { margin: 0; }
   .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -156,6 +156,22 @@
     .kv { grid-template-columns: 1fr; }
     .kv dt { margin-top: 6px; }
   }
+  /* chapters */
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+  .toc a {
+    text-decoration: none; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--ring); border-radius: 999px; padding: 6px 14px; font-size: 0.9rem;
+  }
+  .toc a:hover { border-color: var(--accent); }
+  .chapter-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 80px 0 0; font-weight: 600; }
+  .chapter-label + h2 { margin-top: 4px; }
+  .mini { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .mini .card { padding: 14px 18px; }
+  .mini p { margin: 6px 0 0; font-size: 0.95rem; }
+  .metric { font-size: 0.85rem; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .metric b { color: var(--good); }
+  @media (max-width: 760px) { .metric, .delta { white-space: normal; } .toc a { padding: 4px 10px; } }
+  .tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--ink-2); margin-left: 6px; vertical-align: 2px; }
 </style>
 </head>
 <body>
@@ -163,63 +179,74 @@
 
 <header>
   <p class="muted">Data warehouse portfolio · Lucas Bannink</p>
-  <h1>Rebuilding Scorito fantasy points from public match data, to the last point</h1>
+  <h1>Scorito-punten tot op de punt nagebouwd uit openbare wedstrijddata</h1>
   <p class="lede">
-    Scorito scores every Eredivisie and Eerste Divisie player each matchday. I rebuilt those points
-    in Snowflake and dbt from public FBref match data, and reconciled every player against Scorito's
-    official totals. The reconciliation is part of the pipeline: if a new data load makes any player
-    differ without a documented reason, the build fails.
+    Scorito kent elke speelronde punten toe aan iedere speler in de Eredivisie en de Keuken Kampioen
+    Divisie. Ik heb die punten in Snowflake en dbt nagebouwd uit openbare FBref-wedstrijddata en elke
+    speler afgestemd op de officiële Scorito-totalen. Die afstemming zit in de pipeline zelf: wijkt een
+    speler na een nieuwe dataload af zonder gedocumenteerde reden, dan faalt de build.
   </p>
   <div class="links">
-    <a href="dbt-docs.html">Full dbt docs and lineage graph</a>
-    <a href="https://github.com/LBannink/scorito-dbt-snowflake">Code on GitHub</a>
+    <a href="dbt-docs.html">Volledige dbt-documentatie en lineage</a>
+    <a href="https://github.com/LBannink/scorito-dbt-snowflake">Code op GitHub</a>
   </div>
 
   <div class="tiles">
     <div class="card tile">
-      <div class="label">Eredivisie players reconciled</div>
+      <div class="label">Eredivisie-spelers afgestemd</div>
       <div class="value">396 / 396</div>
-      <div class="note">394 exact, 2 explained</div>
+      <div class="note">394 exact, 2 verklaard</div>
     </div>
     <div class="card tile">
-      <div class="label">Exact at the start</div>
-      <div class="value">93%</div>
-      <div class="note">349 of 376 players</div>
+      <div class="label">Eerste schatting</div>
+      <div class="value">86%</div>
+      <div class="note">mediane nauwkeurigheid per speler</div>
     </div>
     <div class="card tile">
-      <div class="label">Automated dbt tests</div>
+      <div class="label">Ongekoppelde spelers</div>
+      <div class="value">558 → 0</div>
+      <div class="note">FBref ↔ Scorito, zonder gedeelde id's</div>
+    </div>
+    <div class="card tile">
+      <div class="label">Automatische dbt-tests</div>
       <div class="value">43</div>
-      <div class="note">run on every build</div>
-    </div>
-    <div class="card tile">
-      <div class="label">Players matched across sources</div>
-      <div class="value">100%</div>
-      <div class="note">both leagues, no shared ids</div>
+      <div class="note">bij elke build</div>
     </div>
   </div>
+
+  <nav class="toc" aria-label="Hoofdstukken">
+    <a href="#probleem">Het probleem</a>
+    <a href="#architectuur">Architectuur</a>
+    <a href="#data">1 · Data binnenhalen</a>
+    <a href="#koppelen">2 · Spelers koppelen</a>
+    <a href="#schatting">3 · Eerste puntenmodel</a>
+    <a href="#sluitend">4 · Van 93% naar sluitend</a>
+    <a href="#vangrails">Vangrails</a>
+  </nav>
 </header>
 
-<section>
-  <h2>Why this is harder than it looks</h2>
+<section id="probleem">
+  <h2>Waarom dit lastiger is dan het lijkt</h2>
   <p>
-    Scorito publishes points per player, not how they were earned. FBref publishes what happened in
-    each match. The two sources share no player ids, spell names differently, and come from different
-    data providers, so they sometimes disagree about who scored, who assisted, or whether a card was
-    given. Reconstructing the points means joining the sources reliably, encoding Scorito's scoring
-    rules, and then explaining every remaining difference, player by player.
+    Scorito publiceert per speler hoeveel punten hij heeft, niet waarvoor. FBref publiceert wat er in
+    elke wedstrijd gebeurde. De twee bronnen hebben geen gedeelde speler-id's, spellen namen anders en
+    gebruiken verschillende dataleveranciers, waardoor ze het soms oneens zijn over wie scoorde, wie de
+    assist gaf of of er een kaart was. De punten nabouwen betekent dus vier dingen: de data volledig
+    binnenhalen, de bronnen betrouwbaar koppelen, de spelregels van Scorito vastleggen en daarna elk
+    overgebleven verschil verklaren, speler voor speler.
   </p>
 </section>
 
-<section>
-  <h2>Architecture</h2>
-  <p class="muted">Medallion layers in Snowflake, transformations and tests in dbt. Click through to the
-    <a href="dbt-docs.html">dbt docs</a> for the full lineage graph and every column.</p>
-  <div class="lineage" aria-label="Data lineage from sources to the quality gate">
+<section id="architectuur">
+  <h2>Architectuur</h2>
+  <p class="muted">Medaillonlagen in Snowflake, transformaties en tests in dbt. In de
+    <a href="dbt-docs.html">dbt-documentatie</a> staan de volledige lineage-grafiek en elke kolom.</p>
+  <div class="lineage" aria-label="Datalineage van bronnen tot de kwaliteitspoort">
     <div class="lane">
-      <div class="lane-title">Sources</div>
-      <div class="node">FBref (soccerdata): season stats, match stats, lineups, events, schedule</div>
-      <div class="node">Scorito API: players, teams, points per market</div>
-      <div class="node">football-data.org: match results</div>
+      <div class="lane-title">Bronnen</div>
+      <div class="node">FBref (soccerdata): seizoensstats, wedstrijdstats, opstellingen, events, speelschema</div>
+      <div class="node">Scorito API: spelers, clubs, punten per markt</div>
+      <div class="node">football-data.org: uitslagen</div>
     </div>
     <div class="lane">
       <div class="lane-title">Bronze · RAW</div>
@@ -231,47 +258,230 @@
       <div class="node">bronze_match_results</div>
     </div>
     <div class="lane">
-      <div class="lane-title">Silver · cleaned</div>
+      <div class="lane-title">Silver · opgeschoond</div>
       <div class="node">silver_fbref_match_stats</div>
       <div class="node">silver_fbref_events</div>
       <div class="node">silver_fbref_lineup / schedule / stats</div>
       <div class="node">silver_scorito_players / teams</div>
       <div class="node">silver_scorito_history</div>
-      <div class="node seed">seeds: player_name_overrides, position_changes, goal_corrections, known_discrepancies</div>
+      <div class="node seed">seeds: player_name_overrides, position_changes, goal_corrections, known_discrepancies, scorito_market_seasons</div>
     </div>
     <div class="lane">
-      <div class="lane-title">Silver · integration</div>
+      <div class="lane-title">Silver · integratie</div>
       <div class="node">silver_player_match</div>
       <div class="node">silver_scorito_points_per_game</div>
       <div class="node gate">silver_scorito_reconciliation</div>
     </div>
     <div class="lane">
-      <div class="lane-title">Gold · next</div>
-      <div class="node plan">points per million</div>
-      <div class="node plan">points by category</div>
-      <div class="node plan">team picker dashboard</div>
+      <div class="lane-title">Gold · volgende stap</div>
+      <div class="node plan">punten per miljoen</div>
+      <div class="node plan">punten per categorie</div>
+      <div class="node plan">dashboard om een team te kiezen</div>
     </div>
   </div>
   <div class="legend-row" aria-hidden="true">
-    <span>model or table</span>
-    <span class="l-seed">seed: business rule in version control</span>
-    <span class="l-gate">quality gate</span>
-    <span class="l-plan">planned</span>
+    <span>model of tabel</span>
+    <span class="l-seed">seed: bedrijfsregel in versiebeheer</span>
+    <span class="l-gate">kwaliteitspoort</span>
+    <span class="l-plan">gepland</span>
   </div>
 </section>
 
-<section>
-  <h2>From 93% to every player explained</h2>
+<!-- ─────────────────────────── Hoofdstuk 1 ─────────────────────────── -->
+<section id="data">
+  <p class="chapter-label">Hoofdstuk 1</p>
+  <h2>De data volledig binnenhalen</h2>
+  <p class="muted">Voordat er iets te koppelen of te rekenen valt, moet de data compleet zijn. Elk gat hier
+    werd later een "ongekoppelde speler" of een verkeerde score.</p>
+  <div class="mini">
+    <div class="card">
+      <h3>De Keuken Kampioen Divisie zit niet standaard in soccerdata</h3>
+      <p>De Python-library die FBref uitleest kent alleen de grote competities. Beide Nederlandse
+        competities zijn toegevoegd via een eigen <code>league_dict.json</code>.</p>
+    </div>
+    <div class="card">
+      <h3>FBref blokkeert scrapers</h3>
+      <p>Gewone requests liepen tegen botdetectie en een CAPTCHA aan. De oplossing is soccerdata's eigen
+        Chrome-driver, die een browservenster opent; de HTML wordt lokaal gecachet zodat elke pagina maar
+        één keer wordt opgehaald.</p>
+    </div>
+    <div class="card">
+      <h3>Een verouderde cache hield twee seizoenen tegen</h3>
+      <p>Spelers als Julian Brandt (Ajax) bleven ongekoppeld. Oorzaak: een gecachet seizoenenoverzicht
+        van FBref kende 2025-2026 en 2026-2027 nog niet, dus die seizoenen werden stilletjes overgeslagen.
+        Cachebestand verwijderd en opnieuw opgehaald: 1.010 extra rijen.</p>
+    </div>
+    <div class="card">
+      <h3>Scorito heeft geen seizoenen, alleen "markten"</h3>
+      <p>De API geeft punten per markt-id zonder te zeggen welk seizoen dat is. Via ankerspelers met een
+        lange carrière (zoals Toornstra) is per competitie afgeleid welk id bij welk seizoen hoort,
+        gecontroleerd op het aantal spelers per markt. Vastgelegd in de seed
+        <code>scorito_market_seasons</code>.</p>
+    </div>
+    <div class="card">
+      <h3>Survivorship bias in de historie</h3>
+      <p>De eerste versie haalde historie op per huidige speler. Daardoor had de Keuken Kampioen Divisie
+        2025-2026 maar 15 spelers: wie vertrokken was, ontbrak. Nu wordt per markt de complete spelerslijst
+        opgehaald, ook van spelers die er niet meer zijn.</p>
+    </div>
+    <div class="card">
+      <h3>Seizoenstotalen zijn niet genoeg</h3>
+      <p>Hattricks, de grens van 45 minuten en de clean sheet gelden per wedstrijd. Daarom per wedstrijd:
+        spelersstats, speelschema met uitslagen, opstellingen (basis of invaller) en later de events.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── Hoofdstuk 2 ─────────────────────────── -->
+<section id="koppelen">
+  <p class="chapter-label">Hoofdstuk 2</p>
+  <h2>Elke speler koppelen tussen FBref en Scorito</h2>
+  <p class="muted">Er is geen gedeelde sleutel. De koppeling is opgebouwd in lagen, van zeker naar minder zeker,
+    met elke laag zichtbaar in <code>match_type</code> zodat je kunt zien hoe elke speler gekoppeld is.</p>
+
   <div class="card chart-card">
     <div class="chart-head">
-      <h3>Unexplained Eredivisie mismatches after each step</h3>
-      <span class="muted" style="font-size:0.9rem">players whose season total differs from Scorito</span>
+      <h3>Ongekoppelde Scorito-spelers na elke stap</h3>
+      <span class="muted" style="font-size:0.9rem">beide competities</span>
+    </div>
+    <div class="chart-wrap" id="chart-match"></div>
+    <details>
+      <summary>Toon als tabel</summary>
+      <table id="table-match">
+        <thead><tr><th>Stap</th><th class="num">Ongekoppeld</th><th>Toelichting</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </details>
+  </div>
+
+  <div class="mini">
+    <div class="card">
+      <div class="step-head"><h3>1. Exacte naam, daarna fuzzy matching</h3><span class="metric">286 ongekoppeld</span></div>
+      <p>Namen genormaliseerd (accenten weg, kleine letters, alleen letters), dan exact koppelen en de rest
+        met Jaro-Winkler-gelijkenis ≥ 85 in Snowflake. Dat leverde 168 fuzzy matches op, maar ook foute:
+        <em>Dylan Tevreden → Dylan Vente</em>, <em>Sergio Padt → Sergiño Dest</em>.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>2. Fuzzy alleen binnen dezelfde club</h3><span class="metric">286 → 558 ongekoppeld</span></div>
+      <p>Een fuzzy match telt alleen als ook de clubnaam lijkt (≥ 80). Het aantal ongekoppelde spelers
+        steeg, maar alle foute koppelingen waren weg: liever eerlijk ongekoppeld dan stil fout.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>3. Transfers herkennen</h3><span class="metric">558 → <b>402</b></span></div>
+      <p>Oliver Edvardsen stond bij FBref nog bij Go Ahead Eagles en bij Scorito al bij Ajax. Nieuwe laag
+        <code>exact_transferred</code>: exacte naam, andere club. Vangt ook naamverschillen als "AZ" tegen
+        "AZ Alkmaar".</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>4. Alleen spelers die punten hebben</h3><span class="metric">402 → <b>206</b></span></div>
+      <p>Spelers zonder punten hebben niet gespeeld en staan dus ook niet bij FBref. De koppelpool ging
+        naar 820 spelers die er echt toe doen.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>5. Ontbrekende FBref-seizoenen ophalen</h3><span class="metric">206 → <b>6</b></span></div>
+      <p>De meeste resterende spelers bleken niet "afwezig bij FBref" maar slachtoffer van de verouderde
+        cache uit hoofdstuk 1. Les: een hoog aantal ongekoppelden is vaak een datagat, geen koppelprobleem.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>6. Handmatige koppelingen als seed</h3><span class="metric">6 → <b>0</b></span></div>
+      <p>Voor namen die écht anders zijn (Koreaanse naamvolgorde, bijnamen) een kleine, geteste seed
+        <code>player_name_overrides</code>. Een gangbaar patroon: automatisch waar het kan, een
+        gedocumenteerde mappingtabel voor de rest.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>7. Ook negatieve punten, en elke run hetzelfde</h3><span class="metric">+20 spelers, allemaal exact</span></div>
+      <p>Later bleek dat spelers met negatieve punten wegvielen, dat Lucas Rosa fuzzy aan Lucas Ocampos was
+        gekoppeld en dat bij gelijke scores willekeurig werd gekozen. Nu winnen handmatige koppelingen
+        van fuzzy, wordt eerst gekoppeld op de namen uit de wedstrijdstats van dit seizoen en is de
+        uitkomst deterministisch. Bijnamen als "Pocho" Román staan in de seed.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── Hoofdstuk 3 ─────────────────────────── -->
+<section id="schatting">
+  <p class="chapter-label">Hoofdstuk 3</p>
+  <h2>Het eerste puntenmodel: van 86% naar 93% exact</h2>
+  <p class="muted">De spelregels van Scorito per positie, toegepast per speler per wedstrijd. In deze fase
+    is gemeten over beide competities, eerst als mediane nauwkeurigheid en later als aantal spelers exact.
+    Niet elke eerste hypothese was goed; juist het toetsen daarvan bracht de echte oorzaak boven.</p>
+  <div class="mini">
+    <div class="card">
+      <div class="step-head"><h3>Spelers dubbel geteld, niet "op de bank"</h3><span class="metric">mediaan <b>85,9%</b></span></div>
+      <p>Sommige spelers kwamen op precies het dubbele uit. Mijn eerste verklaring was de bankfactor van 50%,
+        maar de Scorito-marktdata rekent altijd met 100%. De echte oorzaak: de koppeltabel had soms twee rijen
+        per FBref-naam, waardoor de join elke wedstrijd verdubbelde. Opgelost door per FBref-naam één
+        Scorito-speler te kiezen.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>Geen teambonussen in spelerspunten</h3><span class="metric">mediaan <b>86,9%</b></span></div>
+      <p>Wedstrijd van de week en de gouden wissel zijn bonussen voor het fantasyteam, niet voor de speler, en
+        horen dus niet in deze vergelijking. Clean sheet en uitslag komen uit het FBref-speelschema, dat
+        dezelfde wedstrijdsleutel heeft als de spelersstats.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>Pinch-hitter: korter dan 45 minuten telt dubbel</h3><span class="metric">mediaan <b>89,1%</b></span></div>
+      <p>Wie minder dan 45 minuten speelt krijgt geen punten voor speeltijd, uitslag of clean sheet, maar wel
+        200% voor doelpunten en assists.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>De positie van Scorito, niet die van FBref</h3><span class="metric">mediaan <b>100%</b></span></div>
+      <p>Viergever kreeg nooit clean-sheetpunten: FBref noemt hem "CB" en het model kende alleen GK/DF/MF/FW.
+        Scorito's eigen positie (1/2/4/8) is de bron van de puntentelling, dus die stuurt nu elke berekening.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>Dubbele rijen in het Scorito-register</h3><span class="metric"><b>262</b> van 311 exact</span></div>
+      <p>132 spelers die midden in het seizoen van club wisselden stonden twee keer in het register, en dus
+        stond elke wedstrijd twee keer in het model. Ontdubbeld per speler. (Welke rij je kiest bleek later
+        ook uit te maken, zie hoofdstuk 4.)</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>Koppelen op competitie</h3><span class="metric"><b>526</b> van 673 exact</span></div>
+      <p>Bouhamdi speelt voor PSV én Jong PSV; zijn KKD-wedstrijden werden bij zijn Eredivisie-punten opgeteld.
+        Competitienamen genormaliseerd (<code>NED-Eredivisie</code> → <code>eredivisie</code>) en de vergelijking
+        gebeurt per speler per competitie.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>Pinch-hitter geldt alleen voor invallers</h3><span class="metric"><b>529</b> van 673</span></div>
+      <p>Mijnans scoorde in vier wedstrijden waarin hij korter dan 45 minuten speelde, maar Scorito verdubbelde
+        er maar twee. In de andere twee stond hij in de basis en ging hij voor rust naar de kant: de verdubbeling
+        geldt alleen voor wie invalt. Daarvoor zijn de opstellingen
+        gescrapet (<code>is_starter</code>).</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>Geen gele kaart bij een rode</h3><span class="metric"><b>539</b> van 674</span></div>
+      <p>Bij twee keer geel telt Scorito alleen de rode kaart (−48), niet ook de gele kaarten.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>Gestopte penalty's afleiden</h3><span class="metric"><b>548</b> van 673</span></div>
+      <p>FBref registreert geen reddingen, wel gemiste penalty's. Zoals Scorito het doet: bij een gemiste
+        penalty krijgt de keeper van de tegenstander die in de basis stond +64.</p>
+    </div>
+    <div class="card">
+      <div class="step-head"><h3>Afstemmen op het juiste niveau</h3><span class="metric">Eredivisie <b>349</b> van 376 · 93%</span></div>
+      <p>Getransfereerde spelers leken af te wijken omdat er per club werd vergeleken; Scorito telt per speler
+        per competitie. Ook het seizoen staat in beide bronnen anders (<code>2627</code> tegen
+        <code>2026-2027</code>). Vanaf hier is de Eredivisie de lat: 27 spelers wijken nog af.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── Hoofdstuk 4 ─────────────────────────── -->
+<section id="sluitend">
+  <p class="chapter-label">Hoofdstuk 4</p>
+  <h2>Van 93% naar elke speler verklaard</h2>
+  <p class="muted">Vanaf hier wordt elk verschil per speler onderzocht. Een verschil dat precies gelijk is aan
+    één spelactie (32, 64, 80, 96 punten) wijst meestal direct naar de oorzaak.</p>
+  <div class="card chart-card">
+    <div class="chart-head">
+      <h3>Onverklaarde verschillen in de Eredivisie na elke stap</h3>
+      <span class="muted" style="font-size:0.9rem">spelers van wie het seizoenstotaal afwijkt van Scorito</span>
     </div>
     <div class="chart-wrap" id="chart"></div>
     <details>
-      <summary>Show as table</summary>
+      <summary>Toon als tabel</summary>
       <table id="chart-table">
-        <thead><tr><th>Step</th><th class="num">Unexplained</th><th class="num">Players compared</th></tr></thead>
+        <thead><tr><th>Stap</th><th class="num">Onverklaard</th><th>Toelichting</th></tr></thead>
         <tbody></tbody>
       </table>
     </details>
@@ -280,27 +490,15 @@
   <div class="steps">
 
     <article class="step">
-      <div class="step-no">0</div>
-      <div class="card">
-        <div class="step-head"><h3>Baseline: points per match from FBref</h3><span class="delta">27 unexplained of 376</span></div>
-        <dl class="kv">
-          <dt>Built</dt><dd>Scorito's scoring rules per position (playing time, goals, assists, clean sheet, goals conceded, cards, penalties, late-sub doubling) applied per player per match, summed per season.</dd>
-          <dt>Lesson</dt><dd>Reconcile at the right grain: per player and competition, not per team, otherwise transferred players show up as false mismatches.</dd>
-          <dt>Lineage</dt><dd class="flow"><span class="node">silver_fbref_match_stats</span><span class="arrow">→</span><span class="node">silver_scorito_points_per_game</span><span class="arrow">→</span><span class="node gate">silver_scorito_reconciliation</span></dd>
-        </dl>
-      </div>
-    </article>
-
-    <article class="step">
       <div class="step-no">1</div>
       <div class="card">
-        <div class="step-head"><h3>Own goals came from a source we didn't have</h3><span class="delta">27 → <b>11</b></span></div>
+        <div class="step-head"><h3>Eigen doelpunten zaten in een bron die we nog niet hadden</h3><span class="delta">27 → <b>11</b></span></div>
         <dl class="kv">
-          <dt>Signal</dt><dd>15 players from different clubs and positions were all exactly 32 points too high. A constant across positions pointed to one position-independent rule: the own goal, −32.</dd>
-          <dt>Root cause</dt><dd>FBref's match stats have no own-goal column for these leagues. The match events do.</dd>
-          <dt>Fix</dt><dd>New bronze table from FBref match events (43 own goals in both leagues), deducted per player per match. One own goal Scorito credits to the shooter instead (Tjoe-A-On → Baouf) is handled in the <code>goal_corrections</code> seed.</dd>
+          <dt>Signaal</dt><dd>15 spelers van verschillende clubs en posities zaten allemaal precies 32 punten te hoog. Een constant verschil over alle posities heen wees naar één positie-onafhankelijke regel: het eigen doelpunt, −32.</dd>
+          <dt>Oorzaak</dt><dd>De wedstrijdstats van FBref hebben voor deze competities geen kolom voor eigen doelpunten. De wedstrijd-events wel.</dd>
+          <dt>Oplossing</dt><dd>Een nieuwe bronze-tabel met de FBref-events (43 eigen doelpunten in beide competities), per speler per wedstrijd verrekend. Eén eigen doelpunt kent Scorito toe aan de schutter (Tjoe-A-On → Baouf); dat staat in de seed <code>goal_corrections</code>.</dd>
           <dt>Lineage</dt><dd class="flow"><span class="node hl">bronze_fbref_events</span><span class="arrow">→</span><span class="node hl">silver_fbref_events</span><span class="arrow">→</span><span class="node">points_per_game</span><span class="node seed">goal_corrections</span></dd>
-          <dt>Check</dt><dd>Event types limited to known values; every correction must line up with a real player in that match.</dd>
+          <dt>Controle</dt><dd>Alleen bekende event-types; elke correctie moet horen bij een echte speler in die wedstrijd.</dd>
         </dl>
       </div>
     </article>
@@ -308,13 +506,13 @@
     <article class="step">
       <div class="step-no">2</div>
       <div class="card">
-        <div class="step-head"><h3>Scorito changes positions mid-season</h3><span class="delta">11 → <b>6</b></span></div>
+        <div class="step-head"><h3>Scorito wijzigt posities tijdens het seizoen</h3><span class="delta">11 → <b>6</b></span></div>
         <dl class="kv">
-          <dt>Signal</dt><dd>Forwards like Mito and Edvardsen were too high by amounts no single scoring event explains.</dd>
-          <dt>Root cause</dt><dd>Scorito moved eight players to another line from matchday 3 (e.g. forward → midfielder), which changes the value of every goal, assist, clean sheet and goal conceded.</dd>
-          <dt>Fix</dt><dd>A <code>position_changes</code> seed with old position, new position and first round; the model picks the position per match.</dd>
+          <dt>Signaal</dt><dd>Aanvallers als Mito en Edvardsen zaten te hoog met bedragen die geen enkele losse spelactie verklaart.</dd>
+          <dt>Oorzaak</dt><dd>Scorito heeft vanaf speelronde 3 acht spelers in een andere linie gezet (bijvoorbeeld aanvaller → middenvelder). Dat verandert de waarde van elk doelpunt, elke assist, de nul houden en elke tegengoal.</dd>
+          <dt>Oplossing</dt><dd>Een seed <code>position_changes</code> met oude positie, nieuwe positie en eerste speelronde; het model kiest per wedstrijd de juiste positie.</dd>
           <dt>Lineage</dt><dd class="flow"><span class="node seed">position_changes</span><span class="arrow">+</span><span class="node">silver_fbref_schedule.round</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
-          <dt>Check</dt><dd>Positions limited to 1/2/4/8; one row per player; every player must exist in the Scorito registry.</dd>
+          <dt>Controle</dt><dd>Alleen posities 1/2/4/8; één rij per speler; elke speler moet bestaan in het spelersregister van Scorito.</dd>
         </dl>
       </div>
     </article>
@@ -322,11 +520,11 @@
     <article class="step">
       <div class="step-no">3</div>
       <div class="card">
-        <div class="step-head"><h3>Assists Scorito credits and FBref doesn't</h3><span class="delta">6 → <b>5</b></span></div>
+        <div class="step-head"><h3>Assists die Scorito wel telt en FBref niet</h3><span class="delta">6 → <b>5</b></span></div>
         <dl class="kv">
-          <dt>Signal</dt><dd>Kelarguioui was exactly 80 points low: two midfielder assists.</dd>
-          <dt>Root cause</dt><dd>Both goals have no assist in FBref, while Scorito's provider credits him.</dd>
-          <dt>Fix</dt><dd>Two rows in <code>goal_corrections</code>, each with a note explaining it. A useful heuristic for the rest: when Scorito has an extra assist, look first at goals without an assist in FBref.</dd>
+          <dt>Signaal</dt><dd>El Arguioui zat precies 80 punten te laag: twee assists van een middenvelder.</dd>
+          <dt>Oorzaak</dt><dd>Bij beide doelpunten staat in FBref geen assist, terwijl de dataleverancier van Scorito hem de assist geeft.</dd>
+          <dt>Oplossing</dt><dd>Twee regels in <code>goal_corrections</code>, elk met een toelichting. Een handige vuistregel voor de rest: heeft Scorito een assist extra, kijk dan eerst naar doelpunten zonder assist in FBref.</dd>
           <dt>Lineage</dt><dd class="flow"><span class="node seed">goal_corrections</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
         </dl>
       </div>
@@ -335,13 +533,13 @@
     <article class="step">
       <div class="step-no">4</div>
       <div class="card">
-        <div class="step-head"><h3>One player, several positions in the registry</h3><span class="delta">5 → <b>4</b></span></div>
+        <div class="step-head"><h3>Eén speler, meerdere posities in het register</h3><span class="delta">5 → <b>4</b></span></div>
         <dl class="kv">
-          <dt>Signal</dt><dd>Van Crooij was 68 points high. Scored as a midfielder, the difference disappears exactly.</dd>
-          <dt>Root cause</dt><dd>Scorito's registry has a row per club registration, and the position differs per club (forward at Sparta and NEC, midfielder at Willem II). The model picked an arbitrary row.</dd>
-          <dt>Fix</dt><dd>Take the latest registration. The uniqueness test added later found 26 more duplicated players from the same cause.</dd>
+          <dt>Signaal</dt><dd>Van Crooij zat 68 punten te hoog. Gerekend als middenvelder verdwijnt het verschil precies.</dd>
+          <dt>Oorzaak</dt><dd>De ontdubbeling uit hoofdstuk 3 koos een willekeurige rij uit het register. Maar de positie verschilt per clubinschrijving (aanvaller bij Sparta en NEC, middenvelder bij Willem II).</dd>
+          <dt>Oplossing</dt><dd>Neem de meest recente inschrijving. De uniciteitstest die later is toegevoegd vond nog 26 dubbele spelers met dezelfde oorzaak in de koppeltabel.</dd>
           <dt>Lineage</dt><dd class="flow"><span class="node hl">silver_scorito_players</span><span class="arrow">→</span><span class="node">silver_player_match</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
-          <dt>Check</dt><dd>One row per player per competition in the matching table.</dd>
+          <dt>Controle</dt><dd>Eén rij per speler per competitie in de koppeltabel.</dd>
         </dl>
       </div>
     </article>
@@ -349,11 +547,11 @@
     <article class="step">
       <div class="step-no">5</div>
       <div class="card">
-        <div class="step-head"><h3>A late substitute's own goal counts double</h3><span class="delta">4 → <b>3</b></span></div>
+        <div class="step-head"><h3>Een eigen doelpunt van een late invaller telt dubbel</h3><span class="delta">4 → <b>3</b></span></div>
         <dl class="kv">
-          <dt>Signal</dt><dd>Stengs was 32 high after the own-goal fix. He scored his own goal in the 98th minute after coming on.</dd>
-          <dt>Root cause</dt><dd>Scorito doubles goals and assists for substitutes under 45 minutes, and the penalty for an own goal too.</dd>
-          <dt>Fix</dt><dd>Apply the late-sub multiplier to own goals. Only one other player in both leagues fits the case.</dd>
+          <dt>Signaal</dt><dd>Stengs zat na de fix voor eigen doelpunten nog 32 te hoog. Hij maakte zijn eigen doelpunt in de 98e minuut, na een invalbeurt.</dd>
+          <dt>Oorzaak</dt><dd>De pinch-hitterregel verdubbelt niet alleen doelpunten en assists, maar ook de aftrek voor een eigen doelpunt.</dd>
+          <dt>Oplossing</dt><dd>De invallersfactor ook toepassen op eigen doelpunten. In beide competities valt maar één andere speler onder dit geval.</dd>
         </dl>
       </div>
     </article>
@@ -361,10 +559,10 @@
     <article class="step">
       <div class="step-no">6</div>
       <div class="card">
-        <div class="step-head"><h3>Another unrecorded assist</h3><span class="delta">3 → <b>2</b></span></div>
+        <div class="step-head"><h3>Nog een assist die FBref mist</h3><span class="delta">3 → <b>2</b></span></div>
         <dl class="kv">
-          <dt>Signal</dt><dd>Van Bommel was exactly one forward assist (32) low.</dd>
-          <dt>Fix</dt><dd>Perišić's 35' goal against Groningen has no assist in FBref; Scorito credits Van Bommel. One more row in <code>goal_corrections</code>.</dd>
+          <dt>Signaal</dt><dd>Van Bommel zat precies één assist van een aanvaller (32) te laag.</dd>
+          <dt>Oplossing</dt><dd>Bij het doelpunt van Perišić in de 35e minuut tegen Groningen staat in FBref geen assist; Scorito geeft hem aan Van Bommel. Eén extra regel in <code>goal_corrections</code>.</dd>
         </dl>
       </div>
     </article>
@@ -372,13 +570,12 @@
     <article class="step">
       <div class="step-no">7</div>
       <div class="card">
-        <div class="step-head"><h3>Matching every player, the same way every run</h3><span class="delta">376 → <b>396</b> players compared</span></div>
+        <div class="step-head"><h3>Iedereen in de vergelijking</h3><span class="delta">376 → <b>396</b> spelers vergeleken</span></div>
         <dl class="kv">
-          <dt>Signal</dt><dd>20 players with points were missing from the comparison, and one player's match changed between runs.</dd>
-          <dt>Root cause</dt><dd>Players with negative points were filtered out; one player was fuzzy-matched to the wrong person (Lucas Rosa → Lucas Ocampos); matching used season-stat names while the points join on match-stat names; ties in fuzzy matching were broken arbitrarily.</dd>
-          <dt>Fix</dt><dd>Match on current match-stat names first, let manual overrides win over fuzzy matching, break ties deterministically, include negative points. All 20 new players matched exactly.</dd>
+          <dt>Signaal</dt><dd>20 Eredivisie-spelers met punten ontbraken in de vergelijking, waaronder Lucas Rosa (666 punten).</dd>
+          <dt>Oplossing</dt><dd>De koppelfixes uit hoofdstuk 2, stap 7. Alle 20 nieuwe spelers kloppen meteen exact.</dd>
           <dt>Lineage</dt><dd class="flow"><span class="node seed">player_name_overrides</span><span class="arrow">→</span><span class="node hl">silver_player_match</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
-          <dt>Check</dt><dd>Every override must exist in FBref; every Scorito player must be estimated or the gate fails.</dd>
+          <dt>Controle</dt><dd>Elke handmatige koppeling moet bestaan in FBref; elke Scorito-speler moet een schatting hebben, anders faalt de kwaliteitspoort.</dd>
         </dl>
       </div>
     </article>
@@ -386,11 +583,11 @@
     <article class="step">
       <div class="step-no">8</div>
       <div class="card">
-        <div class="step-head"><h3>Knowing when not to fix the data</h3><span class="delta">2 → <b>0</b> unexplained</span></div>
+        <div class="step-head"><h3>Weten wanneer je de data níet moet aanpassen</h3><span class="delta">2 → <b>0</b> onverklaard</span></div>
         <dl class="kv">
-          <dt>Signal</dt><dd>Van Vianen and Leonardo were both exactly one yellow card (−24) low.</dd>
-          <dt>Root cause</dt><dd>Both cards were really given: FBref, Flashscore and eredivisie.nl have them. Opta, which feeds Scorito and ESPN, does not.</dd>
-          <dt>Decision</dt><dd>Not corrected, because our data is right. Documented in a <code>known_discrepancies</code> seed with the reason; the reconciliation marks them <em>explained</em> as long as the difference stays exactly that.</dd>
+          <dt>Signaal</dt><dd>Van Vianen en Leonardo zaten allebei precies één gele kaart (−24) te laag.</dd>
+          <dt>Oorzaak</dt><dd>Beide kaarten zijn echt gegeven: FBref, Flashscore en eredivisie.nl hebben ze. Opta, de leverancier achter Scorito en ESPN, heeft ze niet.</dd>
+          <dt>Besluit</dt><dd>Niet gecorrigeerd, want onze data klopt. Vastgelegd in de seed <code>known_discrepancies</code> met de reden; de afstemming markeert ze als <em>verklaard</em> zolang het verschil precies dat bedrag blijft.</dd>
           <dt>Lineage</dt><dd class="flow"><span class="node seed">known_discrepancies</span><span class="arrow">→</span><span class="node gate">silver_scorito_reconciliation</span></dd>
         </dl>
       </div>
@@ -399,68 +596,68 @@
   </div>
 </section>
 
-<section>
-  <h2>Guardrails: 43 tests on every build</h2>
-  <p class="muted">Each fix above is protected by a test, so a new data load can't quietly undo it.</p>
+<section id="vangrails">
+  <h2>Vangrails: 43 tests bij elke build</h2>
+  <p class="muted">Elke stap hierboven wordt bewaakt door een test, zodat een nieuwe dataload een fix niet ongemerkt ongedaan maakt.</p>
   <div class="checks">
     <div class="card">
-      <h3>Grain and keys</h3>
+      <h3>Granulariteit en sleutels</h3>
       <ul>
-        <li>One row per player per match in the points model</li>
-        <li>One row per player per competition in matching and reconciliation</li>
-        <li>One row per match in the schedule; required keys never null</li>
+        <li>Eén rij per speler per wedstrijd in het puntenmodel</li>
+        <li>Eén rij per speler per competitie in de koppeling en de afstemming</li>
+        <li>Eén rij per wedstrijd in het speelschema; verplichte sleutels nooit leeg</li>
       </ul>
     </div>
     <div class="card">
-      <h3>Valid values</h3>
+      <h3>Geldige waarden</h3>
       <ul>
-        <li>Scorito positions 1/2/4/8 and their scoring tiers</li>
-        <li>Match types, event types, reconciliation statuses</li>
+        <li>Scorito-posities 1/2/4/8 en de bijbehorende puntencategorie</li>
+        <li>Koppeltypes, event-types en afstemmingsstatussen</li>
       </ul>
     </div>
     <div class="card">
-      <h3>Seeds are trustworthy</h3>
+      <h3>Betrouwbare seeds</h3>
       <ul>
-        <li>Overrides, position changes and known discrepancies point to real Scorito players</li>
-        <li>Every goal correction lines up with a real player in that match</li>
-        <li>Every name override exists in FBref</li>
+        <li>Handmatige koppelingen, positiewijzigingen en bekende verschillen verwijzen naar echte Scorito-spelers</li>
+        <li>Elke doelpuntcorrectie hoort bij een echte speler in die wedstrijd</li>
+        <li>Elke handmatige naamkoppeling bestaat in FBref</li>
       </ul>
     </div>
     <div class="card">
-      <h3>The quality gate</h3>
+      <h3>De kwaliteitspoort</h3>
       <ul>
-        <li><span class="pass">Error</span> if any Eredivisie player differs from Scorito without a documented reason</li>
-        <li>Warning for the Eerste Divisie while it is still being reconciled</li>
+        <li><b>Build faalt</b> als een Eredivisie-speler afwijkt van Scorito zonder gedocumenteerde reden</li>
+        <li>Waarschuwing voor de Keuken Kampioen Divisie zolang die nog wordt afgestemd</li>
       </ul>
     </div>
   </div>
 </section>
 
 <section>
-  <h2>Engineering choices</h2>
+  <h2>Technische keuzes</h2>
   <div class="cols2">
     <div class="card">
-      <h3>In place</h3>
+      <h3>Gerealiseerd</h3>
       <ul>
-        <li>Business rules as version-controlled, tested seeds, each correction with a note</li>
-        <li>Model and column descriptions persisted to Snowflake as comments</li>
-        <li>Deterministic matching: same input, same output</li>
-        <li>Credentials only in environment files, never in code or git</li>
+        <li>Bedrijfsregels als geteste seeds in versiebeheer, elke correctie met een toelichting</li>
+        <li>Beschrijvingen van modellen en kolommen als commentaar in Snowflake</li>
+        <li>Deterministische koppeling: dezelfde input geeft dezelfde output</li>
+        <li>Inloggegevens alleen in omgevingsbestanden, nooit in code of git</li>
       </ul>
     </div>
     <div class="card">
-      <h3>Next</h3>
+      <h3>Volgende stappen</h3>
       <ul>
-        <li>Eerste Divisie: 302 of 345 regular-club players exact; reserve (Jong) teams scored differently and still out of scope</li>
-        <li>Gold layer: points per million and points by category, with a dashboard for picking a team</li>
-        <li>Load through Snowflake stages and <code>COPY INTO</code> instead of pandas, and run <code>dbt build</code> in CI</li>
+        <li>Keuken Kampioen Divisie: 302 van 345 spelers van reguliere clubs exact; de Jong-teams worden anders gescoord en vallen nog buiten scope</li>
+        <li>Gold-laag: punten per miljoen en punten per categorie, met een dashboard om een team te kiezen</li>
+        <li>Laden via Snowflake-stages en <code>COPY INTO</code> in plaats van pandas, en <code>dbt build</code> in CI</li>
       </ul>
     </div>
   </div>
 </section>
 
 <footer>
-  Data: FBref via soccerdata, Scorito, football-data.org. Season 2026-2027, through matchday 15.
+  Data: FBref via soccerdata, Scorito, football-data.org. Seizoen 2026-2027, tot en met speelronde 15.
 </footer>
 
 </main>
@@ -470,49 +667,34 @@ document.querySelectorAll(".node").forEach(n => {
   n.innerHTML = n.innerHTML.replace(/_/g, "_<wbr>");
 });
 
-(function () {
-  const steps = [
-    { short: "Start",       name: "Baseline",                         v: 27, n: 376 },
-    { short: "Own goals",   name: "Own goals from match events",      v: 11, n: 376 },
-    { short: "Positions",   name: "Mid-season position changes",      v: 6,  n: 376 },
-    { short: "Assists",     name: "Assists Scorito credits",          v: 5,  n: 376 },
-    { short: "Registry",    name: "Latest registry position",         v: 4,  n: 376 },
-    { short: "Late-sub OG", name: "Late-sub own goal doubled",        v: 3,  n: 376 },
-    { short: "Assist",      name: "Another unrecorded assist",        v: 2,  n: 376 },
-    { short: "Matching",    name: "All players matched (+20)",        v: 2,  n: 396 },
-    { short: "Opta cards",  name: "Two Opta-only cards documented",   v: 0,  n: 396 },
-  ];
-
-  const tbody = document.querySelector("#chart-table tbody");
+function barChart({ mount, table, steps, max, ticks, unit, label }) {
+  const tbody = document.querySelector(`#${table} tbody`);
   steps.forEach(s => {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${s.name}</td><td class="num">${s.v}</td><td class="num">${s.n}</td>`;
+    tr.innerHTML = `<td>${s.name}</td><td class="num">${s.v}</td><td>${s.note}</td>`;
     tbody.appendChild(tr);
   });
 
-  const W = 880, H = 260, m = { t: 18, r: 8, b: 40, l: 34 };
+  const W = 880, H = 260, m = { t: 18, r: 8, b: 40, l: 40 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
-  const max = 30, band = iw / steps.length, bw = Math.min(24, band * 0.5);
+  const band = iw / steps.length, bw = Math.min(24, band * 0.5);
   const y = v => m.t + ih - (v / max) * ih;
   const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Unexplained Eredivisie mismatches fall from 27 at the start to 0 after the last step");
   const el = (tag, attrs, text) => {
     const e = document.createElementNS(ns, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
     if (text !== undefined) e.textContent = text;
     return e;
   };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label });
 
-  [0, 10, 20, 30].forEach(t => {
+  ticks.forEach(t => {
     if (t > 0) svg.appendChild(el("line", { class: "grid", x1: m.l, x2: W - m.r, y1: y(t), y2: y(t) }));
     svg.appendChild(el("text", { class: "tick", x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, t));
   });
   svg.appendChild(el("line", { class: "base", x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }));
 
-  const wrap = document.getElementById("chart");
+  const wrap = document.getElementById(mount);
   const tip = document.createElement("div");
   tip.className = "tip";
   tip.setAttribute("role", "status");
@@ -528,16 +710,16 @@ document.querySelectorAll(".node").forEach(n => {
         d: `M${x0},${y(0)} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x1 - r} Q${x1},${top} ${x1},${top + r} V${y(0)} Z`
       }));
     }
-    if (i === 0 || i === steps.length - 1) {
+    if (s.label) {
       g.appendChild(el("text", { class: "vlab", x: cx, y: y(s.v) - 7, "text-anchor": "middle" }, s.v));
     }
     g.appendChild(el("text", { class: "xlab", x: cx, y: H - m.b + 18, "text-anchor": "middle" }, s.short));
     const hit = el("rect", { class: "hit", x: m.l + band * i, y: m.t, width: band, height: ih + 6, tabindex: 0 });
-    hit.setAttribute("aria-label", `${s.name}: ${s.v} unexplained of ${s.n} players`);
+    hit.setAttribute("aria-label", `${s.name}: ${s.v} ${unit}. ${s.note}`);
     const show = () => {
       g.classList.add("active");
-      const box = svg.getBoundingClientRect(), scale = box.width / W;
-      tip.innerHTML = `<b>${s.name}</b>${s.v} unexplained of ${s.n} players`;
+      const scale = svg.getBoundingClientRect().width / W;
+      tip.innerHTML = `<b>${s.name}</b>${s.v} ${unit}<br><span class="muted">${s.note}</span>`;
       tip.style.left = (cx * scale) + "px";
       tip.style.top = (Math.min(y(s.v), y(0) - 20) * scale - 10) + "px";
       tip.classList.add("on");
@@ -553,7 +735,36 @@ document.querySelectorAll(".node").forEach(n => {
 
   wrap.appendChild(svg);
   wrap.appendChild(tip);
-})();
+}
+
+barChart({
+  mount: "chart-match", table: "table-match", max: 600, ticks: [0, 200, 400, 600], unit: "ongekoppeld",
+  label: "Ongekoppelde spelers: 286, dan 558 na het weghalen van foute fuzzy matches, daarna dalend naar 0",
+  steps: [
+    { short: "Exact + fuzzy", name: "Exacte naam, daarna fuzzy",     v: 286, label: true, note: "inclusief foute fuzzy matches" },
+    { short: "Zelfde club",   name: "Fuzzy alleen binnen club",      v: 558, label: true, note: "foute koppelingen weg" },
+    { short: "Transfers",     name: "Transfers herkennen",           v: 402, note: "exacte naam, andere club" },
+    { short: "Met punten",    name: "Alleen spelers met punten",     v: 206, note: "koppelpool 820 spelers" },
+    { short: "FBref compleet",name: "Ontbrekende seizoenen opgehaald", v: 6, note: "verouderde cache opgelost" },
+    { short: "Handmatig",     name: "Handmatige koppelingen",        v: 0,  label: true, note: "seed player_name_overrides" },
+  ],
+});
+
+barChart({
+  mount: "chart", table: "chart-table", max: 30, ticks: [0, 10, 20, 30], unit: "onverklaard",
+  label: "Onverklaarde verschillen in de Eredivisie dalen van 27 naar 0",
+  steps: [
+    { short: "Start",        name: "Na hoofdstuk 3",                    v: 27, label: true, note: "349 van 376 exact" },
+    { short: "Eigen goals",  name: "Eigen doelpunten uit events",       v: 11, note: "15 spelers precies −32" },
+    { short: "Posities",     name: "Positiewijzigingen in het seizoen", v: 6,  note: "8 spelers vanaf ronde 3" },
+    { short: "Assists",      name: "Assists die Scorito wel telt",      v: 5,  note: "El Arguioui" },
+    { short: "Register",     name: "Laatste positie in het register",   v: 4,  note: "Van Crooij" },
+    { short: "Invaller-EG",  name: "Eigen doelpunt invaller dubbel",    v: 3,  note: "Stengs" },
+    { short: "Assist",       name: "Nog een gemiste assist",            v: 2,  note: "Van Bommel" },
+    { short: "Koppeling",    name: "Alle spelers vergeleken",           v: 2,  note: "376 → 396 spelers, +20 exact" },
+    { short: "Opta-kaarten", name: "Twee Opta-kaarten gedocumenteerd",  v: 0,  label: true, note: "verklaard, niet gecorrigeerd" },
+  ],
+});
 </script>
 </body>
 </html>
