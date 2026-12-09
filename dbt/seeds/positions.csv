@@ -1,0 +1,5 @@
+position_code,position_name,position_group
+GK,Goalkeeper,Goalkeeper
+DF,Defender,Outfield
+MF,Midfielder,Outfield
+FW,Forward,Outfield

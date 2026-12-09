@@ -2,6 +2,10 @@ streamlit>=1.32.0
 pandas>=2.0.0
 psycopg2-binary>=2.9.0
 python-dotenv>=1.0.0
-cloudscraper>=1.2.71
-beautifulsoup4>=4.12.0
 requests>=2.31.0
+cloudscraper>=1.2.71
+soccerdata>=1.0.0
+# Snowflake + dbt
+dbt-snowflake>=1.8.0
+snowflake-connector-python>=3.10.0
+snowflake-sqlalchemy>=1.6.0

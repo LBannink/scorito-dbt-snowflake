@@ -1,0 +1,58 @@
+name: football_analytics
+version: '1.0.0'
+config-version: 2
+
+profile: football_analytics
+
+model-paths: ["models"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+seeds:
+  football_analytics:
+    player_name_overrides:
+      +column_types:
+        scorito_player_id: integer
+        fbref_cleaned_name: varchar
+    goal_corrections:
+      +column_types:
+        match_id: varchar
+        cleaned_name: varchar
+        goals_delta: integer
+        own_goals_delta: integer
+        assists_delta: integer
+        yellow_cards_delta: integer
+        note: varchar
+    position_changes:
+      +column_types:
+        scorito_player_id: integer
+        cleaned_name: varchar
+        competition: varchar
+        old_position: integer
+        new_position: integer
+        from_round: integer
+    known_discrepancies:
+      +column_types:
+        competition: varchar
+        scorito_player_id: integer
+        cleaned_name: varchar
+        points_diff: integer
+        reason: varchar
+    scorito_market_seasons:
+      +column_types:
+        market_id: integer
+        competition: varchar
+        season: varchar
+
+models:
+  football_analytics:
+    silver:
+      +schema: silver
+      +materialized: view
+    gold:
+      +schema: gold
+      +materialized: table

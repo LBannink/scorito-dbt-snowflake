@@ -1,0 +1,14 @@
+football_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: your-account-identifier
+      user: your-username
+      authenticator: externalbrowser
+      role: ACCOUNTADMIN
+      warehouse: COMPUTE_WH
+      database: FOOTBALL
+      schema: raw
+      threads: 4
+      client_session_keep_alive: false

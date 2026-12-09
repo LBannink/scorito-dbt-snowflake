@@ -1,0 +1,3 @@
+competition,scorito_player_id,cleaned_name,points_diff,reason
+eredivisie,37228,danielvanvianen,-24,"Yellow card rd 10 Fortuna-Excelsior is in FBref, Flashscore and eredivisie.nl but not in Opta, which feeds Scorito"
+eredivisie,50315,marcosleonardo,-24,"Yellow card rd 12 Twente-Ajax (90+5') is in FBref, Flashscore and eredivisie.nl but not in Opta, which feeds Scorito"

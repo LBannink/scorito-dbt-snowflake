@@ -1,0 +1,61 @@
+version: 2
+
+sources:
+  - name: bronze
+    database: FOOTBALL
+    schema: RAW
+    tables:
+      - name: bronze_fbref_player_stats
+        description: FBref season stats scraped via soccerdata — Eredivisie + KKD
+
+      - name: bronze_fbref_match_stats
+        description: FBref per-match player stats for the current season (2026-2027), Eredivisie + KKD
+        columns:
+          - name: player
+            tests: [not_null]
+
+      - name: bronze_fbref_schedule
+        description: FBref match schedule + results for current season — home/away teams, scores
+        columns:
+          - name: game_id
+            tests: [not_null]
+        columns:
+          - name: player
+            tests: [not_null]
+          - name: competition
+            tests: [not_null]
+          - name: season
+            tests: [not_null]
+
+      - name: bronze_scorito_players
+        description: Scorito player registry — name, team, position, age
+        columns:
+          - name: playerid
+            tests: [not_null]
+
+      - name: bronze_scorito_market_points
+        description: Scorito points earned per player this season
+        columns:
+          - name: playerid
+            tests: [not_null]
+
+      - name: bronze_scorito_teams
+        description: Scorito team registry per competition
+
+      - name: bronze_match_results
+        description: Eredivisie match results from football-data.org
+        columns:
+          - name: match_id
+            tests: [not_null, unique]
+
+      - name: bronze_fbref_lineup
+        description: FBref per-match lineup with is_starter flag for the current season
+
+      - name: bronze_fbref_events
+        description: FBref per-match events (goals, own goals, cards, subs) for the current season
+
+      - name: bronze_scorito_market_history
+        description: Scorito points per player for all historical markets — 5 seasons, Eredivisie + KKD
+        columns:
+          - name: playerid
+            tests: [not_null]

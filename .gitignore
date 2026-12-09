@@ -3,3 +3,8 @@ data/
 __pycache__/
 *.pkl
 *.pyc
+# dbt
+dbt/profiles.yml
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
