@@ -18,10 +18,7 @@ sources:
         description: FBref match schedule + results for current season — home/away teams, scores
         columns:
           - name: game_id
-            tests: [not_null]
-        columns:
-          - name: player
-            tests: [not_null]
+            tests: [not_null, unique]
           - name: competition
             tests: [not_null]
           - name: season

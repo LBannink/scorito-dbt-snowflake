@@ -1,8 +1,8 @@
--- Three-tier player matching between Scorito and FBref.
+-- Tiered player matching between Scorito and FBref, one row per Scorito player per competition.
 -- Matching signals: cleaned player name + cleaned team name (JW similarity).
 -- Team names differ between sources (e.g. "FC Den Bosch" vs "Den Bosch") so
 -- JW on cleaned team handles prefix/suffix variations automatically.
--- match_type: 'exact' | 'fuzzy' | 'manual' | 'unmatched'
+-- match_type: 'manual' | 'exact' | 'exact_transferred' | 'fuzzy' | 'unmatched'
 
 with scorito as (
     select
@@ -20,6 +20,11 @@ with scorito as (
         on p.player_id = mp.player_id
         and p.competition = mp.competition
     where coalesce(mp.scorito_points, 0) <> 0
+    -- The registry has a row per club registration; the latest one holds the current club
+    qualify row_number() over (
+        partition by p.player_id, p.competition
+        order by p.team_player_id desc
+    ) = 1
 ),
 
 -- FBref: one row per player per competition, using their most recent team.
@@ -72,6 +77,7 @@ overrides as (
 manual as (
     select
         s.player_id,
+        s.competition,
         s.cleaned_name          as scorito_cleaned_name,
         s.cleaned_team          as scorito_cleaned_team,
         f.fbref_player,
@@ -92,7 +98,7 @@ manual as (
 unmatched_after_manual as (
     select s.*
     from scorito s
-    left join manual m on s.player_id = m.player_id
+    left join manual m on s.player_id = m.player_id and s.competition = m.competition
     where m.player_id is null
 ),
 
@@ -100,6 +106,7 @@ unmatched_after_manual as (
 exact as (
     select
         s.player_id,
+        s.competition,
         s.cleaned_name          as scorito_cleaned_name,
         s.cleaned_team          as scorito_cleaned_team,
         f.fbref_player,
@@ -120,13 +127,14 @@ exact as (
 unmatched_after_exact as (
     select s.*
     from unmatched_after_manual s
-    left join exact e on s.player_id = e.player_id
+    left join exact e on s.player_id = e.player_id and s.competition = e.competition
     where e.player_id is null
 ),
 
 exact_transferred as (
     select
         s.player_id,
+        s.competition,
         s.cleaned_name          as scorito_cleaned_name,
         s.cleaned_team          as scorito_cleaned_team,
         f.fbref_player,
@@ -146,14 +154,15 @@ exact_transferred as (
 unmatched_after_exact_transferred as (
     select s.*
     from unmatched_after_exact s
-    left join exact_transferred e on s.player_id = e.player_id
+    left join exact_transferred e on s.player_id = e.player_id and s.competition = e.competition
     where e.player_id is null
 ),
 
 fuzzy_candidates as (
     select
         u.player_id,
-        u.cleaned_name                                              as scorito_cleaned_name,
+        u.competition,
+        u.cleaned_name                                             as scorito_cleaned_name,
         u.cleaned_team                                              as scorito_cleaned_team,
         f.fbref_player,
         f.cleaned_name                                              as fbref_cleaned_name,
@@ -171,7 +180,7 @@ best_fuzzy as (
     select *
     from fuzzy_candidates
     qualify row_number() over (
-        partition by player_id
+        partition by player_id, competition
         order by name_similarity desc, team_similarity desc, fbref_cleaned_name
     ) = 1
 ),
@@ -179,6 +188,7 @@ best_fuzzy as (
 fuzzy as (
     select
         player_id,
+        competition,
         scorito_cleaned_name,
         scorito_cleaned_team,
         fbref_player,
@@ -194,6 +204,7 @@ fuzzy as (
 unmatched as (
     select
         u.player_id,
+        u.competition,
         u.cleaned_name          as scorito_cleaned_name,
         u.cleaned_team          as scorito_cleaned_team,
         null                    as fbref_player,
@@ -203,7 +214,7 @@ unmatched as (
         null                    as team_similarity,
         'unmatched'             as match_type
     from unmatched_after_exact_transferred u
-    left join fuzzy fz on u.player_id = fz.player_id
+    left join fuzzy fz on u.player_id = fz.player_id and u.competition = fz.competition
     where fz.player_id is null
 )
 

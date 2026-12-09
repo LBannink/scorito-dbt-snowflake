@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: silver_player_match
+    description: Links each Scorito player to an FBref player name per competition (manual override, exact, exact_transferred, fuzzy, or unmatched)
+    data_tests:
+      - unique:
+          column_name: "player_id || '|' || competition"
+    columns:
+      - name: player_id
+        data_tests: [not_null]
+      - name: match_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [manual, exact, exact_transferred, fuzzy, unmatched]
+
+  - name: silver_fbref_events
+    description: FBref match events for the current season; team is the side the event counts for
+    columns:
+      - name: match_id
+        data_tests: [not_null]
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [goal, penalty_goal, own_goal, penalty_miss, yellow_card, red_card, yellow_red_card, substitute_in]
+
+  - name: silver_scorito_points_per_game
+    description: Reconstructed Scorito points per player per match, one row per FBref player per match
+    data_tests:
+      - unique:
+          column_name: "match_id || '|' || cleaned_name"
+    columns:
+      - name: match_id
+        data_tests: [not_null]
+      - name: round
+        data_tests: [not_null]
+      - name: scorito_position
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 4, 8]
+                quote: false
+      - name: pos_tier
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [keeper, defender, midfielder, forward]
+      - name: pts_total_estimated
+        data_tests: [not_null]
+
+  - name: silver_scorito_reconciliation
+    description: Our estimated season points vs Scorito's official totals, one row per player per competition
+    data_tests:
+      - unique:
+          column_name: "scorito_player_id || '|' || competition"
+    columns:
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [exact, explained, unexplained, not_estimated]

@@ -1,0 +1,64 @@
+version: 2
+
+seeds:
+  - name: player_name_overrides
+    description: Manual Scorito player_id → FBref cleaned name links for names automatic matching gets wrong
+    columns:
+      - name: scorito_player_id
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('silver_scorito_players')
+                field: player_id
+
+  - name: position_changes
+    description: Mid-season Scorito position changes; old_position applies before from_round
+    columns:
+      - name: scorito_player_id
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('silver_scorito_players')
+                field: player_id
+      - name: competition
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [eredivisie, eerste-divisie]
+      - name: old_position
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 4, 8]
+                quote: false
+      - name: new_position
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 4, 8]
+                quote: false
+
+  - name: goal_corrections
+    description: Per-match adjustments where Scorito credits a goal, own goal, assist or card differently than FBref
+    columns:
+      - name: match_id
+        data_tests: [not_null]
+      - name: note
+        data_tests: [not_null]
+
+  - name: known_discrepancies
+    description: Remaining differences vs Scorito that are explained and deliberately not corrected
+    columns:
+      - name: scorito_player_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_scorito_players')
+                field: player_id
+      - name: reason
+        data_tests: [not_null]
