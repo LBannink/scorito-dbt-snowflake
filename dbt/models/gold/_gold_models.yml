@@ -1,0 +1,78 @@
+version: 2
+
+models:
+  - name: dim_player
+    description: >
+      Player dimension, one row per Scorito player in the current registry. Current club, competition
+      and position come from the latest club registration; fbref_cleaned_name links to FBref stats.
+    columns:
+      - name: player_id
+        description: Scorito player id, the key every fact joins on
+        data_tests: [not_null, unique]
+      - name: position
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 4, 8]
+                quote: false
+      - name: fbref_match_type
+        description: How the FBref name was found; name_only means no match and the Scorito name is used as is
+
+  - name: dim_player_price
+    description: >
+      Type 2 slowly changing dimension of Scorito prices, one row per price period with valid_from and
+      valid_to. is_season_price marks the latest period per player per market, used as that season's price.
+    data_tests:
+      - unique:
+          column_name: "player_id || '|' || competition || '|' || season || '|' || price_id"
+    columns:
+      - name: price_id
+        data_tests: [not_null, unique]
+      - name: price
+        data_tests: [not_null]
+
+  - name: fct_player_season
+    description: >
+      One row per player per competition per season: official Scorito points, season price and FBref
+      stats, with points and minutes per million. Prices exist from 2024-2025 on.
+    data_tests:
+      - unique:
+          column_name: "player_id || '|' || competition || '|' || season"
+    columns:
+      - name: player_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_player')
+                field: player_id
+      - name: points_per_million
+        description: Scorito points per million of price; null when there is no price for that season
+      - name: minutes_per_million
+        description: FBref minutes per million of price, a proxy for how much playing time the price buys
+      - name: points_per_90
+        description: Scorito points per 90 FBref minutes
+
+  - name: fct_player_match_points
+    description: >
+      One row per player per match for the current season with the reconstructed Scorito points per
+      category. Goals include penalties and hattricks; penalties are misses plus saves.
+    data_tests:
+      - unique:
+          column_name: "player_id || '|' || match_id"
+    columns:
+      - name: player_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_player')
+                field: player_id
+
+  - name: agg_player_points_breakdown
+    description: >
+      Current season points per category per player per competition, next to the official Scorito
+      total and the reconciliation status.
+    data_tests:
+      - unique:
+          column_name: "player_id || '|' || competition"

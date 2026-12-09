@@ -34,6 +34,7 @@ TABLES = {
     "bronze_scorito_teams":          "data/scorito_teams.csv",
     "bronze_match_results":          "data/football_data_matches.csv",
     "bronze_scorito_market_history": "data/scorito_market_history.csv",
+    "bronze_scorito_market_prices":  "data/scorito_market_prices.csv",
 }
 
 def ensure_schema(cur):

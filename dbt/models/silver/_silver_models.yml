@@ -160,3 +160,14 @@ models:
                 values: [exact, explained, unexplained, not_estimated]
       - name: discrepancy_reason
         description: Why an explained difference is accepted rather than corrected
+
+  - name: silver_scorito_prices
+    description: Scorito price periods per player registration per market, with parsed valid_from / valid_to timestamps
+    columns:
+      - name: price_id
+        data_tests: [not_null, unique]
+      - name: price
+        data_tests: [not_null]
+      - name: valid_from
+        description: Start of the price period; a parse failure would show up as null
+        data_tests: [not_null]

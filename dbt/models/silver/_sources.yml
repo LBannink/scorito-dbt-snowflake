@@ -56,3 +56,11 @@ sources:
         columns:
           - name: playerid
             tests: [not_null]
+
+      - name: bronze_scorito_market_prices
+        description: Scorito price history per player per market (one row per price period); only served from 2024-2025 on
+        columns:
+          - name: id
+            tests: [not_null, unique]
+          - name: playerid
+            tests: [not_null]

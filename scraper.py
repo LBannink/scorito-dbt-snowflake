@@ -48,14 +48,15 @@ SCORITO_HISTORICAL_MARKETS = [
     {"competition": "eredivisie",     "market_id": 245, "season": "2023-2024"},
     {"competition": "eredivisie",     "market_id": 210, "season": "2022-2023"},
     {"competition": "eerste-divisie", "market_id": 313, "season": "2026-2027"},
-    {"competition": "eerste-divisie", "market_id": 293, "season": "2025-2026"},
+    {"competition": "eerste-divisie", "market_id": 290, "season": "2025-2026"},
     {"competition": "eerste-divisie", "market_id": 273, "season": "2024-2025"},
     {"competition": "eerste-divisie", "market_id": 247, "season": "2023-2024"},
     {"competition": "eerste-divisie", "market_id": 212, "season": "2022-2023"},
 ]
 
 SCORITO_MARKET_POINTS_URL = "https://footballmanager-query.scorito.com/v1.0/marketplayerpoints/{market_id}"
-SCORITO_PLAYERS_URL       = "https://sports-football.scorito.com/v1/teamplayer/event/{event_id}"
+SCORITO_MARKET_PRICES_URL = "https://footballmanager-query.scorito.com/v1.0/teamplayerenriched/market/{market_id}"
+SCORITO_PLAYERS_URL       ="https://sports-football.scorito.com/v1/teamplayer/event/{event_id}"
 SCORITO_TEAMS_URL         = "https://sports-football.scorito.com/v1/teams/event/{event_id}"
 
 # football-data.org
@@ -337,6 +338,22 @@ def scrape_football_data_matches() -> pd.DataFrame:
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 
+def scrape_scorito_market_prices() -> pd.DataFrame:
+    """Price history per player per market. One row per price period (startDateTime..endDateTime);
+    the open row (no endDateTime) is the current price. Scorito only serves this from 2024-2025 on."""
+    frames = []
+    for m in SCORITO_HISTORICAL_MARKETS:
+        rows = scorito_get(SCORITO_MARKET_PRICES_URL.format(market_id=m["market_id"]))
+        log.info("Fetching Scorito prices — %s %s (market_id=%d): %d rows",
+                 m["competition"], m["season"], m["market_id"], len(rows))
+        if rows:
+            df = pd.DataFrame(rows)
+            df["competition"] = m["competition"]
+            df["season"] = m["season"]
+            frames.append(df)
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
 def main():
     OUTPUT_DIR.mkdir(exist_ok=True)
 
@@ -351,6 +368,7 @@ def main():
         ("scorito_teams.csv",             scrape_scorito_teams),
         ("football_data_matches.csv",     scrape_football_data_matches),
         ("scorito_market_history.csv",    scrape_scorito_market_history),
+        ("scorito_market_prices.csv",     scrape_scorito_market_prices),
     ]
 
     for filename, fn in saves:

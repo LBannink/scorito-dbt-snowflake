@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spelers zoeken — Scorito-punten, prijs en puntenverdeling</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --hair: #e7e7e7; --ring: rgba(11, 11, 11, 0.10); --accent: #257de0;
+    --accent-wash: rgba(37, 125, 224, 0.10); --good: #006c10; --bad: #b3261e; --chip: #f1f1f1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --hair: #303030; --ring: rgba(255, 255, 255, 0.10); --accent: #338ced;
+      --accent-wash: rgba(51, 140, 237, 0.14); --good: #53c556; --bad: #f2786d; --chip: #242424;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 40px 24px 80px; }
+  a { color: var(--accent); }
+  h1 { font-size: 1.8rem; margin: 0 0 8px; }
+  h2 { font-size: 1.2rem; margin: 0; }
+  .muted { color: var(--ink-2); }
+  .lede { color: var(--ink-2); max-width: 820px; margin: 0 0 6px; }
+  .controls {
+    position: sticky; top: 0; z-index: 2; background: var(--page);
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: end; padding: 16px 0; margin-top: 16px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .controls label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--ink-2); }
+  input, select {
+    font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--ring);
+    border-radius: 8px; padding: 7px 10px;
+  }
+  input[type=search] { width: 300px; }
+  input[type=number] { width: 110px; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 18px 20px; margin-top: 24px; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+  .scroll { overflow-x: auto; margin-top: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid var(--hair); white-space: nowrap; text-align: left; }
+  th { font-weight: 600; color: var(--ink-2); cursor: pointer; user-select: none; position: relative; }
+  th:hover { color: var(--ink); }
+  th.sorted { color: var(--accent); }
+  th.sorted::after { content: " ↓"; }
+  th.sorted.asc::after { content: " ↑"; }
+  th.num, td.num { text-align: right; }
+  th.grp { border-left: 1px solid var(--hair); }
+  td.grp { border-left: 1px solid var(--hair); }
+  tbody tr:hover { background: var(--accent-wash); }
+  td.neg { color: var(--bad); }
+  td.key { font-weight: 600; }
+  .status { font-size: 0.78rem; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--ink-2); }
+  .status.exact { color: var(--good); }
+  .more { margin-top: 10px; font-size: 0.85rem; }
+  .notes { margin-top: 28px; font-size: 0.85rem; color: var(--ink-2); max-width: 900px; }
+  .notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="muted"><a href="index.html">← Terug naar het verhaal</a></p>
+  <h1>Spelers zoeken</h1>
+  <p class="lede">
+    Twee tabellen uit de gold-laag in Snowflake. Per seizoen: officiële Scorito-punten naast prijs en speeltijd,
+    om te zien of een speler zijn geld waard is. Voor dit seizoen: waar de punten vandaan komen.
+    Klik op een kolomkop om te sorteren.
+  </p>
+  <p class="muted" id="stamp" style="font-size:0.85rem"></p>
+
+  <div class="controls" role="search">
+    <label>Speler of club
+      <input type="search" id="q" placeholder="bijv. Mito of Telstar" autocomplete="off" autofocus>
+    </label>
+    <label>Competitie
+      <select id="comp">
+        <option value="">Beide</option>
+        <option value="eredivisie">Eredivisie</option>
+        <option value="eerste-divisie">Keuken Kampioen Divisie</option>
+      </select>
+    </label>
+    <label>Positie
+      <select id="pos">
+        <option value="">Alle</option>
+        <option value="1">Keeper</option>
+        <option value="2">Verdediger</option>
+        <option value="4">Middenvelder</option>
+        <option value="8">Aanvaller</option>
+      </select>
+    </label>
+    <label>Seizoen (tabel 1)
+      <select id="season"><option value="">Alle</option></select>
+    </label>
+    <label>Min. minuten
+      <input type="number" id="minmin" min="0" step="90" value="0">
+    </label>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>1 · Punten, prijs en speeltijd per seizoen</h2>
+      <span class="muted" id="count1"></span>
+    </div>
+    <div class="scroll"><table id="t1"></table></div>
+    <div class="more muted" id="more1"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>2 · Puntenverdeling seizoen 2026-2027</h2>
+      <span class="muted" id="count2"></span>
+    </div>
+    <div class="scroll"><table id="t2"></table></div>
+    <div class="more muted" id="more2"></div>
+  </section>
+
+  <ul class="notes">
+    <li><b>Prijs</b> is de laatste Scorito-prijs van dat seizoen. Scorito levert prijzen vanaf 2024-2025; oudere seizoenen hebben punten maar geen prijs.</li>
+    <li><b>Club</b> is de huidige club. Alleen spelers die nu in Scorito staan zijn opgenomen: de API geeft geen namen van vertrokken spelers.</li>
+    <li><b>Ptn/mln</b> = Scorito-punten per miljoen prijs. <b>Min/mln</b> = gespeelde minuten (FBref) per miljoen. <b>Ptn/90</b> = punten per 90 minuten.</li>
+    <li>De puntenverdeling is nagebouwd uit FBref-wedstrijddata. <b>Status</b> laat zien of ons totaal exact gelijk is aan dat van Scorito; voor de Eredivisie is dat bij alle spelers zo of verklaard. Doelpunten zijn inclusief penalty's en hattricks; penalty's zijn gemiste plus gestopte penalty's.</li>
+  </ul>
+</main>
+
+<script>
+const POS = { 1: "K", 2: "V", 4: "M", 8: "A" };
+const COMP = { "eredivisie": "ED", "eerste-divisie": "KKD" };
+const LIMIT = 200;
+const fmtInt = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const money = v => v == null ? "–" : "€ " + new Intl.NumberFormat("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v / 1e6) + " mln";
+const int = v => v == null ? "–" : fmtInt.format(v);
+const dec = v => v == null ? "–" : fmt1.format(v);
+const norm = s => (s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+// key, label, format, numeric, extra class
+const T1 = [
+  ["player_name", "Speler", null, false, "key"],
+  ["club", "Club", null, false],
+  ["season", "Seizoen", null, false],
+  ["competition", "Comp.", v => COMP[v], false],
+  ["position", "Pos.", v => POS[v] || "–", false],
+  ["price", "Prijs", money, true, "grp"],
+  ["scorito_points", "Punten", int, true],
+  ["matches_played", "Wedstr.", int, true, "grp"],
+  ["minutes", "Minuten", int, true],
+  ["goals", "Goals", int, true],
+  ["assists", "Assists", int, true],
+  ["points_per_million", "Ptn/mln", int, true, "grp"],
+  ["minutes_per_million", "Min/mln", int, true],
+  ["points_per_90", "Ptn/90", dec, true],
+];
+const T2 = [
+  ["player_name", "Speler", null, false, "key"],
+  ["club", "Club", null, false],
+  ["competition", "Comp.", v => COMP[v], false],
+  ["position", "Pos.", v => POS[v] || "–", false],
+  ["matches", "Wedstr.", int, true, "grp"],
+  ["minutes", "Minuten", int, true],
+  ["pts_playing_time", "Speeltijd", int, true, "grp"],
+  ["pts_goals", "Goals", int, true],
+  ["pts_assists", "Assists", int, true],
+  ["pts_team_result", "Uitslag", int, true],
+  ["pts_clean_sheet", "Clean sheet", int, true],
+  ["pts_goals_conceded", "Tegengoals", int, true],
+  ["pts_cards", "Kaarten", int, true],
+  ["pts_penalties", "Penalty's", int, true],
+  ["pts_own_goals", "Eigen goals", int, true],
+  ["pts_total", "Totaal model", int, true, "grp"],
+  ["scorito_points", "Scorito", int, true],
+  ["reconciliation_status", "Status", v => `<span class="status ${v}">${{exact:"exact",explained:"verklaard",unexplained:"wijkt af"}[v] || v}</span>`, false],
+];
+
+const state = {
+  t1: { sort: "scorito_points", asc: false },
+  t2: { sort: "scorito_points", asc: false },
+};
+let S = [], B = [];
+
+const objects = t => t.rows.map(r => Object.fromEntries(t.columns.map((c, i) => [c, r[i]])));
+const $ = id => document.getElementById(id);
+
+function header(table, cols, key) {
+  const tr = document.createElement("tr");
+  cols.forEach(([k, label, , numeric, cls]) => {
+    const th = document.createElement("th");
+    th.textContent = label;
+    th.className = [numeric ? "num" : "", cls === "grp" ? "grp" : "", state[key].sort === k ? "sorted" : "", state[key].sort === k && state[key].asc ? "asc" : ""].join(" ");
+    th.tabIndex = 0;
+    const go = () => {
+      if (state[key].sort === k) state[key].asc = !state[key].asc;
+      else { state[key].sort = k; state[key].asc = !numeric; }
+      render();
+    };
+    th.addEventListener("click", go);
+    th.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+    tr.appendChild(th);
+  });
+  const thead = document.createElement("thead");
+  thead.appendChild(tr);
+  table.appendChild(thead);
+}
+
+function sortRows(rows, { sort, asc }) {
+  return rows.slice().sort((a, b) => {
+    const x = a[sort], y = b[sort];
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;           // nulls always last
+    if (y == null) return -1;
+    const c = typeof x === "string" ? x.localeCompare(y, "nl") : x - y;
+    return asc ? c : -c;
+  });
+}
+
+function fill(id, cols, key, rows, countId, moreId, noun) {
+  const table = $(id);
+  table.innerHTML = "";
+  header(table, cols, key);
+  const sorted = sortRows(rows, state[key]);
+  const tbody = document.createElement("tbody");
+  sorted.slice(0, LIMIT).forEach(r => {
+    const tr = document.createElement("tr");
+    cols.forEach(([k, , f, numeric, cls]) => {
+      const td = document.createElement("td");
+      const v = r[k];
+      td.innerHTML = f ? f(v) : (v ?? "–");
+      td.className = [numeric ? "num" : "", cls || "", numeric && v < 0 ? "neg" : ""].join(" ");
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  $(countId).textContent = `${int(rows.length)} ${noun}`;
+  $(moreId).textContent = rows.length > LIMIT ? `Eerste ${LIMIT} getoond. Zoek of filter om de rest te zien.` : "";
+}
+
+function render() {
+  const q = norm($("q").value.trim());
+  const comp = $("comp").value, pos = $("pos").value, season = $("season").value;
+  const minmin = +$("minmin").value || 0;
+  const match = r => (!q || norm(r.player_name).includes(q) || norm(r.club).includes(q))
+    && (!comp || r.competition === comp)
+    && (!pos || String(r.position) === pos)
+    && (r.minutes || 0) >= minmin;
+  fill("t1", T1, "t1", S.filter(r => match(r) && (!season || r.season === season)), "count1", "more1", "speler-seizoenen");
+  fill("t2", T2, "t2", B.filter(match), "count2", "more2", "spelers");
+}
+
+fetch("data/spelers.json").then(r => r.json()).then(d => {
+  S = objects(d.seasons);
+  B = objects(d.breakdown);
+  [...new Set(S.map(r => r.season))].sort().reverse().forEach(s => {
+    const o = document.createElement("option"); o.value = o.textContent = s; $("season").appendChild(o);
+  });
+  $("stamp").textContent = "Data geëxporteerd op " + new Date(d.exported_at).toLocaleString("nl-NL", { dateStyle: "long", timeStyle: "short" });
+  const params = new URLSearchParams(location.search);
+  if (params.get("q")) $("q").value = params.get("q");
+  ["q", "comp", "pos", "season", "minmin"].forEach(id => $(id).addEventListener("input", render));
+  render();
+});
+</script>
+</body>
+</html>
