@@ -172,6 +172,11 @@
   .metric b { color: var(--good); }
   @media (max-width: 760px) { .metric, .delta { white-space: normal; } .toc a { padding: 4px 10px; } }
   .tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--ink-2); margin-left: 6px; vertical-align: 2px; }
+  details.code { margin-top: 12px; }
+  details.code summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
+  details.code .code-file { font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; color: var(--ink-2); margin: 10px 0 4px; }
+  details.code pre { margin: 0; padding: 12px 14px; background: var(--chip); border-radius: 8px; overflow-x: auto; }
+  details.code pre code { display: block; padding: 0; margin: 0; background: none; border: 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; line-height: 1.45; white-space: pre; }
 </style>
 </head>
 <body>
@@ -298,7 +303,11 @@
       <h3>De Keuken Kampioen Divisie zit niet standaard in soccerdata</h3>
       <p>De Python-library die FBref uitleest kent alleen de grote competities. Beide Nederlandse
         competities zijn toegevoegd via een eigen <code>league_dict.json</code>.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">~/soccerdata/config/league_dict.json</div><pre><code>{
+  &quot;NED-Eredivisie&quot;:     { &quot;FBref&quot;: &quot;Eredivisie&quot;,     &quot;season_start&quot;: &quot;Aug&quot;, &quot;season_end&quot;: &quot;May&quot; },
+  &quot;NED-Eerste Divisie&quot;: { &quot;FBref&quot;: &quot;Eerste Divisie&quot;, &quot;season_start&quot;: &quot;Aug&quot;, &quot;season_end&quot;: &quot;May&quot; }
+}</code></pre></details>    </div>
     <div class="card">
       <h3>FBref blokkeert scrapers</h3>
       <p>Gewone requests liepen tegen botdetectie en een CAPTCHA aan. De oplossing is soccerdata's eigen
@@ -310,20 +319,39 @@
       <p>Spelers als Julian Brandt (Ajax) bleven ongekoppeld. Oorzaak: een gecachet seizoenenoverzicht
         van FBref kende 2025-2026 en 2026-2027 nog niet, dus die seizoenen werden stilletjes overgeslagen.
         Cachebestand verwijderd en opnieuw opgehaald: 1.010 extra rijen.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">scraper.py</div><pre><code># soccerdata cachet het seizoenenoverzicht per competitie; die cache kende
+# 2025-2026 en 2026-2027 nog niet. Verwijderen dwingt een verse download af:
+#   ~/soccerdata/data/FBref/seasons_NED-Eredivisie.html
+fbref = sd.FBref(leagues=LEAGUES, seasons=[CURRENT_SEASON])
+df = fbref.read_player_match_stats(stat_type=&quot;summary&quot;)</code></pre></details>    </div>
     <div class="card">
       <h3>Scorito heeft geen seizoenen, alleen "markten"</h3>
       <p>De API geeft punten per markt-id zonder te zeggen welk seizoen dat is. Via ankerspelers met een
         lange carrière (zoals Toornstra) is per competitie afgeleid welk id bij welk seizoen hoort,
         gecontroleerd op het aantal spelers per markt. Vastgelegd in de seed
         <code>scorito_market_seasons</code>.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">seeds/scorito_market_seasons.csv</div><pre><code>market_id,competition,season
+312,eredivisie,2026-2027
+291,eredivisie,2025-2026
+271,eredivisie,2024-2025
+245,eredivisie,2023-2024
+...</code></pre></details>    </div>
     <div class="card">
       <h3>Survivorship bias in de historie</h3>
       <p>De eerste versie haalde historie op per huidige speler. Daardoor had de Keuken Kampioen Divisie
         2025-2026 maar 15 spelers: wie vertrokken was, ontbrak. Nu wordt per markt de complete spelerslijst
         opgehaald, ook van spelers die er niet meer zijn.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">scraper.py</div><pre><code>def scrape_scorito_market_history() -&gt; pd.DataFrame:
+    &quot;&quot;&quot;Uses the market endpoint rather than per-player calls so we capture players
+    who left the competition in earlier seasons (no survivorship bias).&quot;&quot;&quot;
+    for m in SCORITO_HISTORICAL_MARKETS:
+        rows = scorito_get(SCORITO_MARKET_POINTS_URL.format(market_id=m[&quot;market_id&quot;]))
+        df = pd.DataFrame(rows)
+        df[&quot;competition&quot;] = m[&quot;competition&quot;]
+        df[&quot;season&quot;] = m[&quot;season&quot;]</code></pre></details>    </div>
     <div class="card">
       <h3>Seizoenstotalen zijn niet genoeg</h3>
       <p>Hattricks, de grens van 45 minuten en de clean sheet gelden per wedstrijd. Daarom per wedstrijd:
@@ -360,41 +388,97 @@
       <p>Namen genormaliseerd (accenten weg, kleine letters, alleen letters), dan exact koppelen en de rest
         met Jaro-Winkler-gelijkenis ≥ 85 in Snowflake. Dat leverde 168 fuzzy matches op, maar ook foute:
         <em>Dylan Tevreden → Dylan Vente</em>, <em>Sergio Padt → Sergiño Dest</em>.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">scraper.py + silver_player_match.sql</div><pre><code>def clean_name(name: str) -&gt; str:
+    name = unicodedata.normalize(&quot;NFKD&quot;, name).encode(&quot;ascii&quot;, &quot;ignore&quot;).decode(&quot;utf-8&quot;)
+    name = re.sub(r&quot;[^A-Za-z0-9]+&quot;, &quot;&quot;, name)
+    return name.lower()          # &quot;Sergiño Dest&quot; -&gt; &quot;sergionodest&quot;
+
+-- fuzzy kandidaten in Snowflake
+jarowinkler_similarity(u.cleaned_name, f.cleaned_name) &gt;= 85</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>2. Fuzzy alleen binnen dezelfde club</h3><span class="metric">286 → 558 ongekoppeld</span></div>
       <p>Een fuzzy match telt alleen als ook de clubnaam lijkt (≥ 80). Het aantal ongekoppelde spelers
         steeg, maar alle foute koppelingen waren weg: liever eerlijk ongekoppeld dan stil fout.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_player_match.sql</div><pre><code>fuzzy_candidates as (
+    select ...,
+        jarowinkler_similarity(u.cleaned_name, f.cleaned_name) as name_similarity,
+        jarowinkler_similarity(u.cleaned_team, f.cleaned_team) as team_similarity
+    from unmatched_after_exact_transferred u
+    cross join fbref_latest f
+    where u.competition = f.competition
+      and jarowinkler_similarity(u.cleaned_name, f.cleaned_name) &gt;= 85
+      and jarowinkler_similarity(u.cleaned_team, f.cleaned_team) &gt;= 80
+)</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>3. Transfers herkennen</h3><span class="metric">558 → <b>402</b></span></div>
       <p>Oliver Edvardsen stond bij FBref nog bij Go Ahead Eagles en bij Scorito al bij Ajax. Nieuwe laag
         <code>exact_transferred</code>: exacte naam, andere club. Vangt ook naamverschillen als "AZ" tegen
         "AZ Alkmaar".</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_player_match.sql</div><pre><code>-- exact naam, maar de club wijkt af: waarschijnlijk getransfereerd
+exact_transferred as (
+    select ..., &#x27;exact_transferred&#x27; as match_type
+    from unmatched_after_exact s
+    inner join fbref_latest f
+        on  s.cleaned_name = f.cleaned_name
+        and s.competition  = f.competition
+)</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>4. Alleen spelers die punten hebben</h3><span class="metric">402 → <b>206</b></span></div>
       <p>Spelers zonder punten hebben niet gespeeld en staan dus ook niet bij FBref. De koppelpool ging
         naar 820 spelers die er echt toe doen.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_player_match.sql</div><pre><code>from {{ ref(&#x27;silver_scorito_players&#x27;) }} p
+left join {{ ref(&#x27;silver_scorito_market_points&#x27;) }} mp
+    on p.player_id = mp.player_id and p.competition = mp.competition
+where coalesce(mp.scorito_points, 0) &lt;&gt; 0</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>5. Ontbrekende FBref-seizoenen ophalen</h3><span class="metric">206 → <b>6</b></span></div>
       <p>De meeste resterende spelers bleken niet "afwezig bij FBref" maar slachtoffer van de verouderde
         cache uit hoofdstuk 1. Les: een hoog aantal ongekoppelden is vaak een datagat, geen koppelprobleem.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">scraper.py</div><pre><code>SEASONS = [&quot;2021-2022&quot;, &quot;2022-2023&quot;, &quot;2023-2024&quot;,
+           &quot;2024-2025&quot;, &quot;2025-2026&quot;, &quot;2026-2027&quot;]
+fbref = sd.FBref(leagues=LEAGUES, seasons=SEASONS)   # na het wissen van de cache
+df = fbref.read_player_season_stats(stat_type=&quot;standard&quot;)</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>6. Handmatige koppelingen als seed</h3><span class="metric">6 → <b>0</b></span></div>
       <p>Voor namen die écht anders zijn (Koreaanse naamvolgorde, bijnamen) een kleine, geteste seed
         <code>player_name_overrides</code>. Een gangbaar patroon: automatisch waar het kan, een
         gedocumenteerde mappingtabel voor de rest.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">seeds/player_name_overrides.csv + silver_player_match.sql</div><pre><code>scorito_player_id,fbref_cleaned_name
+57460,baeseunggyun
+61690,pochoroman
+...
+
+manual as (
+    select ..., &#x27;manual&#x27; as match_type
+    from scorito s
+    inner join overrides o     on s.player_id = o.scorito_player_id
+    inner join fbref_latest f  on o.fbref_cleaned_name = f.cleaned_name
+                              and s.competition = f.competition
+)</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>7. Ook negatieve punten, en elke run hetzelfde</h3><span class="metric">+20 spelers, allemaal exact</span></div>
       <p>Later bleek dat spelers met negatieve punten wegvielen, dat Lucas Rosa fuzzy aan Lucas Ocampos was
         gekoppeld en dat bij gelijke scores willekeurig werd gekozen. Nu winnen handmatige koppelingen
         van fuzzy, wordt eerst gekoppeld op de namen uit de wedstrijdstats van dit seizoen en is de
         uitkomst deterministisch. Bijnamen als "Pocho" Román staan in de seed.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_player_match.sql</div><pre><code>-- negatieve punten tellen ook mee
+where coalesce(mp.scorito_points, 0) &lt;&gt; 0          -- was: &gt; 0
+
+-- namen uit de wedstrijdstats van dit seizoen eerst, daarna seizoensstats
+qualify row_number() over (
+    partition by cleaned_name, competition
+    order by source_rank, season desc nulls first, minutes desc, team
+) = 1
+
+-- deterministische tiebreak bij gelijke fuzzy scores
+order by name_similarity desc, team_similarity desc, fbref_cleaned_name</code></pre></details>    </div>
   </div>
 </section>
 
@@ -412,57 +496,141 @@
         maar de Scorito-marktdata rekent altijd met 100%. De echte oorzaak: de koppeltabel had soms twee rijen
         per FBref-naam, waardoor de join elke wedstrijd verdubbelde. Opgelost door per FBref-naam één
         Scorito-speler te kiezen.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_points_per_game.sql</div><pre><code>player_match as (
+    -- één Scorito-speler per FBref-naam, anders verdubbelt de join elke wedstrijd
+    select player_id, fbref_cleaned_name
+    from {{ ref(&#x27;silver_player_match&#x27;) }}
+    where player_id is not null
+    qualify row_number() over (
+        partition by fbref_cleaned_name
+        order by case match_type when &#x27;exact&#x27; then 1 when &#x27;manual&#x27; then 2
+                 when &#x27;exact_transferred&#x27; then 3 when &#x27;fuzzy&#x27; then 4 else 5 end
+    ) = 1
+)</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>Geen teambonussen in spelerspunten</h3><span class="metric">mediaan <b>86,9%</b></span></div>
       <p>Wedstrijd van de week en de gouden wissel zijn bonussen voor het fantasyteam, niet voor de speler, en
         horen dus niet in deze vergelijking. Clean sheet en uitslag komen uit het FBref-speelschema, dat
         dezelfde wedstrijdsleutel heeft als de spelersstats.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_points_per_game.sql</div><pre><code>-- Clean sheet (≥45 min, aanvallers altijd 0)
+case when played_45_min and team_goals_conceded = 0 then
+    case pos_tier when &#x27;keeper&#x27; then 64 when &#x27;defender&#x27; then 48
+                  when &#x27;midfielder&#x27; then 24 else 0 end
+else 0 end as pts_clean_sheet,
+
+-- Uitslag (≥45 min)
+case when played_45_min then
+    case when (venue = &#x27;home&#x27; and result = &#x27;H&#x27;)
+           or (venue = &#x27;away&#x27; and result = &#x27;A&#x27;) then 18
+         when result = &#x27;D&#x27; then 6 else 0 end
+else 0 end as pts_team_result</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>Pinch-hitter: korter dan 45 minuten telt dubbel</h3><span class="metric">mediaan <b>89,1%</b></span></div>
       <p>Wie minder dan 45 minuten speelt krijgt geen punten voor speeltijd, uitslag of clean sheet, maar wel
         200% voor doelpunten en assists.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_fbref_match_stats.sql + silver_scorito_points_per_game.sql</div><pre><code>minutes::int &gt;= 45 as played_45_min
+
+-- Doelpunten (per positie, ×2 bij minder dan 45 minuten)
+greatest(goals - penalties_scored, 0) *
+    case pos_tier when &#x27;keeper&#x27; then 128 when &#x27;defender&#x27; then 96
+                  when &#x27;midfielder&#x27; then 80 else 64 end *
+    case when not played_45_min then 2 else 1 end as pts_goals   -- eerste versie, nog zonder is_starter</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>De positie van Scorito, niet die van FBref</h3><span class="metric">mediaan <b>100%</b></span></div>
       <p>Viergever kreeg nooit clean-sheetpunten: FBref noemt hem "CB" en het model kende alleen GK/DF/MF/FW.
         Scorito's eigen positie (1/2/4/8) is de bron van de puntentelling, dus die stuurt nu elke berekening.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_points_per_game.sql</div><pre><code>-- Scorito-positie is leidend voor de puntentelling
+case sp.scorito_position
+    when 1 then &#x27;keeper&#x27;
+    when 2 then &#x27;defender&#x27;
+    when 4 then &#x27;midfielder&#x27;
+    when 8 then &#x27;forward&#x27;
+    else /* fallback op FBref-codes: GK / DF,CB,LB,RB,WB / FW,ST,... */
+end as pos_tier</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>Dubbele rijen in het Scorito-register</h3><span class="metric"><b>262</b> van 311 exact</span></div>
       <p>132 spelers die midden in het seizoen van club wisselden stonden twee keer in het register, en dus
         stond elke wedstrijd twee keer in het model. Ontdubbeld per speler. (Welke rij je kiest bleek later
         ook uit te maken, zie hoofdstuk 4.)</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_points_per_game.sql</div><pre><code>scorito_players as (
+    select player_id, position as scorito_position
+    from {{ ref(&#x27;silver_scorito_players&#x27;) }}
+    qualify row_number() over (partition by player_id order by team_player_id desc) = 1
+)</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>Koppelen op competitie</h3><span class="metric"><b>526</b> van 673 exact</span></div>
       <p>Bouhamdi speelt voor PSV én Jong PSV; zijn KKD-wedstrijden werden bij zijn Eredivisie-punten opgeteld.
         Competitienamen genormaliseerd (<code>NED-Eredivisie</code> → <code>eredivisie</code>) en de vergelijking
         gebeurt per speler per competitie.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_fbref_match_stats.sql + silver_scorito_reconciliation.sql</div><pre><code>case competition
+    when &#x27;NED-Eredivisie&#x27;     then &#x27;eredivisie&#x27;
+    when &#x27;NED-Eerste Divisie&#x27; then &#x27;eerste-divisie&#x27;
+    else lower(competition)
+end as competition
+
+-- vergelijking per speler per competitie
+group by scorito_player_id, competition</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>Pinch-hitter geldt alleen voor invallers</h3><span class="metric"><b>529</b> van 673</span></div>
       <p>Mijnans scoorde in vier wedstrijden waarin hij korter dan 45 minuten speelde, maar Scorito verdubbelde
         er maar twee. In de andere twee stond hij in de basis en ging hij voor rust naar de kant: de verdubbeling
         geldt alleen voor wie invalt. Daarvoor zijn de opstellingen
         gescrapet (<code>is_starter</code>).</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_points_per_game.sql</div><pre><code>coalesce(lu.is_starter, true) as is_starter,   -- uit silver_fbref_lineup
+
+-- invaller met minder dan 45 minuten, geen basisspeler die vroeg wegging
+case when not played_45_min and not is_starter then 2 else 1 end as pinch_multiplier</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>Geen gele kaart bij een rode</h3><span class="metric"><b>539</b> van 674</span></div>
       <p>Bij twee keer geel telt Scorito alleen de rode kaart (−48), niet ook de gele kaarten.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_points_per_game.sql</div><pre><code>case when red_cards &gt; 0 then 0 else yellow_cards * -24 end as pts_yellow_cards,
+red_cards * -48 as pts_red_cards</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>Gestopte penalty's afleiden</h3><span class="metric"><b>548</b> van 673</span></div>
       <p>FBref registreert geen reddingen, wel gemiste penalty's. Zoals Scorito het doet: bij een gemiste
         penalty krijgt de keeper van de tegenstander die in de basis stond +64.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_points_per_game.sql</div><pre><code>penalty_saves as (
+    select lu.match_id, lu.cleaned_name, sum(pm.missed) as penalty_saves
+    from (
+        select match_id, team,
+               sum(greatest(penalties_attempted - penalties_scored, 0)) as missed
+        from {{ ref(&#x27;silver_fbref_match_stats&#x27;) }}
+        group by match_id, team
+        having missed &gt; 0
+    ) pm
+    join lineup lu
+        on lu.match_id = pm.match_id
+       and lu.team != pm.team          -- keeper van de tegenstander
+       and lu.position = &#x27;GK&#x27;
+       and lu.is_starter = true
+    group by lu.match_id, lu.cleaned_name
+)</code></pre></details>    </div>
     <div class="card">
       <div class="step-head"><h3>Afstemmen op het juiste niveau</h3><span class="metric">Eredivisie <b>349</b> van 376 · 93%</span></div>
       <p>Getransfereerde spelers leken af te wijken omdat er per club werd vergeleken; Scorito telt per speler
         per competitie. Ook het seizoen staat in beide bronnen anders (<code>2627</code> tegen
         <code>2026-2027</code>). Vanaf hier is de Eredivisie de lat: 27 spelers wijken nog af.</p>
-    </div>
+
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_reconciliation.sql</div><pre><code>estimated as (
+    select scorito_player_id, competition, sum(pts_total_estimated) as estimated_points
+    from {{ ref(&#x27;silver_scorito_points_per_game&#x27;) }}
+    group by scorito_player_id, competition          -- niet per club
+),
+actual as (
+    select player_id, competition, sum(scorito_points) as scorito_points
+    from {{ ref(&#x27;silver_scorito_history&#x27;) }}
+    where season = &#x27;2026-2027&#x27;                       -- FBref: &#x27;2627&#x27;
+    group by player_id, competition
+)</code></pre></details>    </div>
   </div>
 </section>
 
@@ -500,6 +668,16 @@
           <dt>Lineage</dt><dd class="flow"><span class="node hl">bronze_fbref_events</span><span class="arrow">→</span><span class="node hl">silver_fbref_events</span><span class="arrow">→</span><span class="node">points_per_game</span><span class="node seed">goal_corrections</span></dd>
           <dt>Controle</dt><dd>Alleen bekende event-types; elke correctie moet horen bij een echte speler in die wedstrijd.</dd>
         </dl>
+<details class="code"><summary>Toon code</summary><div class="code-file">scraper.py + silver_scorito_points_per_game.sql</div><pre><code>df = fbref.read_events().reset_index()          # bronze_fbref_events
+
+own_goals as (
+    select match_id, cleaned_name, count(*) as own_goals
+    from {{ ref(&#x27;silver_fbref_events&#x27;) }}
+    where event_type = &#x27;own_goal&#x27;
+    group by match_id, cleaned_name
+),
+
+own_goals * -32 * pinch_multiplier as pts_own_goals</code></pre></details>
       </div>
     </article>
 
@@ -514,6 +692,18 @@
           <dt>Lineage</dt><dd class="flow"><span class="node seed">position_changes</span><span class="arrow">+</span><span class="node">silver_fbref_schedule.round</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
           <dt>Controle</dt><dd>Alleen posities 1/2/4/8; één rij per speler; elke speler moet bestaan in het spelersregister van Scorito.</dd>
         </dl>
+<details class="code"><summary>Toon code</summary><div class="code-file">seeds/position_changes.csv + silver_scorito_points_per_game.sql</div><pre><code>scorito_player_id,cleaned_name,competition,old_position,new_position,from_round
+50210,shunsukemito,eredivisie,8,4,3
+38815,victoredvardsen,eredivisie,8,4,3
+
+coalesce(
+    case when sch.round &gt;= pc.from_round then pc.new_position
+         else pc.old_position end,
+    sp.scorito_position
+) as scorito_position
+...
+left join {{ ref(&#x27;position_changes&#x27;) }} pc
+    on pm.player_id = pc.scorito_player_id and ms.competition = pc.competition</code></pre></details>
       </div>
     </article>
 
@@ -527,6 +717,15 @@
           <dt>Oplossing</dt><dd>Twee regels in <code>goal_corrections</code>, elk met een toelichting. Een handige vuistregel voor de rest: heeft Scorito een assist extra, kijk dan eerst naar doelpunten zonder assist in FBref.</dd>
           <dt>Lineage</dt><dd class="flow"><span class="node seed">goal_corrections</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
         </dl>
+<details class="code"><summary>Toon code</summary><div class="code-file">seeds/goal_corrections.csv + silver_scorito_points_per_game.sql</div><pre><code>match_id,cleaned_name,goals_delta,own_goals_delta,assists_delta,yellow_cards_delta,note
+2026-10-24 Willem II-Cambuur,rafikelarguioui,0,0,1,0,Scorito credits an assist FBref does not
+2026-08-30 Cambuur-Twente,rafikelarguioui,0,0,1,0,Scorito credits an assist FBref does not
+
+select ms.* exclude (goals, assists, yellow_cards),
+       ms.assists + coalesce(gc.assists_delta, 0) as assists, ...
+from {{ ref(&#x27;silver_fbref_match_stats&#x27;) }} ms
+left join goal_corrections gc
+    on ms.match_id = gc.match_id and ms.cleaned_name = gc.cleaned_name</code></pre></details>
       </div>
     </article>
 
@@ -541,6 +740,15 @@
           <dt>Lineage</dt><dd class="flow"><span class="node hl">silver_scorito_players</span><span class="arrow">→</span><span class="node">silver_player_match</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
           <dt>Controle</dt><dd>Eén rij per speler per competitie in de koppeltabel.</dd>
         </dl>
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_points_per_game.sql + _silver_models.yml</div><pre><code>-- de laatste inschrijving (hoogste team_player_id) heeft de huidige positie
+qualify row_number() over (partition by player_id order by team_player_id desc) = 1
+
+# test die de 26 dubbele spelers in de koppeltabel vond
+- name: silver_player_match
+  data_tests:
+    - unique:
+        arguments:
+          column_name: &quot;player_id || &#x27;|&#x27; || competition&quot;</code></pre></details>
       </div>
     </article>
 
@@ -553,6 +761,9 @@
           <dt>Oorzaak</dt><dd>De pinch-hitterregel verdubbelt niet alleen doelpunten en assists, maar ook de aftrek voor een eigen doelpunt.</dd>
           <dt>Oplossing</dt><dd>De invallersfactor ook toepassen op eigen doelpunten. In beide competities valt maar één andere speler onder dit geval.</dd>
         </dl>
+<details class="code"><summary>Toon code</summary><div class="code-file">silver_scorito_points_per_game.sql</div><pre><code>-- Own goal (−32 all positions, ×2 if pinch-hitter)
+own_goals * -32 *
+    case when not played_45_min and not is_starter then 2 else 1 end as pts_own_goals</code></pre></details>
       </div>
     </article>
 
@@ -564,6 +775,8 @@
           <dt>Signaal</dt><dd>Van Bommel zat precies één assist van een aanvaller (32) te laag.</dd>
           <dt>Oplossing</dt><dd>Bij het doelpunt van Perišić in de 35e minuut tegen Groningen staat in FBref geen assist; Scorito geeft hem aan Van Bommel. Eén extra regel in <code>goal_corrections</code>.</dd>
         </dl>
+<details class="code"><summary>Toon code</summary><div class="code-file">seeds/goal_corrections.csv</div><pre><code>match_id,cleaned_name,goals_delta,own_goals_delta,assists_delta,yellow_cards_delta,note
+2026-08-23 PSV-Groningen,rubenvanbommel,0,0,1,0,Assist on Perisic 35&#x27; goal; FBref has no assist</code></pre></details>
       </div>
     </article>
 
@@ -577,6 +790,11 @@
           <dt>Lineage</dt><dd class="flow"><span class="node seed">player_name_overrides</span><span class="arrow">→</span><span class="node hl">silver_player_match</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
           <dt>Controle</dt><dd>Elke handmatige koppeling moet bestaan in FBref; elke Scorito-speler moet een schatting hebben, anders faalt de kwaliteitspoort.</dd>
         </dl>
+<details class="code"><summary>Toon code</summary><div class="code-file">tests/assert_eredivisie_points_reconciled.sql</div><pre><code>-- Every Eredivisie player must match Scorito exactly or have a documented discrepancy
+select *
+from {{ ref(&#x27;silver_scorito_reconciliation&#x27;) }}
+where competition = &#x27;eredivisie&#x27;
+  and status in (&#x27;unexplained&#x27;, &#x27;not_estimated&#x27;)</code></pre></details>
       </div>
     </article>
 
@@ -590,6 +808,16 @@
           <dt>Besluit</dt><dd>Niet gecorrigeerd, want onze data klopt. Vastgelegd in de seed <code>known_discrepancies</code> met de reden; de afstemming markeert ze als <em>verklaard</em> zolang het verschil precies dat bedrag blijft.</dd>
           <dt>Lineage</dt><dd class="flow"><span class="node seed">known_discrepancies</span><span class="arrow">→</span><span class="node gate">silver_scorito_reconciliation</span></dd>
         </dl>
+<details class="code"><summary>Toon code</summary><div class="code-file">seeds/known_discrepancies.csv + silver_scorito_reconciliation.sql</div><pre><code>competition,scorito_player_id,cleaned_name,points_diff,reason
+eredivisie,37228,danielvanvianen,-24,&quot;Yellow card rd 10 Fortuna-Excelsior is in FBref, Flashscore and eredivisie.nl but not in Opta, which feeds Scorito&quot;
+
+case
+    when e.scorito_player_id is null                    then &#x27;not_estimated&#x27;
+    when e.estimated_points = a.scorito_points          then &#x27;exact&#x27;
+    when k.points_diff = e.estimated_points - a.scorito_points
+                                                        then &#x27;explained&#x27;
+    else &#x27;unexplained&#x27;
+end as status</code></pre></details>
       </div>
     </article>
 
