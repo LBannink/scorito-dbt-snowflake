@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scorito points on Snowflake + dbt — Lucas Bannink</title>
+<meta name="description" content="Reconstructing Scorito fantasy football points from public FBref data in Snowflake and dbt, and reconciling them to the last point.">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --hair: #e7e7e7;
+    --axis: #c2c2c2;
+    --ring: rgba(11, 11, 11, 0.10);
+    --accent: #257de0;
+    --accent-wash: rgba(37, 125, 224, 0.10);
+    --good: #006c10;
+    --chip: #f1f1f1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --hair: #303030;
+      --axis: #474747;
+      --ring: rgba(255, 255, 255, 0.10);
+      --accent: #338ced;
+      --accent-wash: rgba(51, 140, 237, 0.14);
+      --good: #53c556;
+      --chip: #242424;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 56px 24px 96px; }
+  a { color: var(--accent); }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.35rem; margin: 64px 0 8px; }
+  h3 { font-size: 1.05rem; margin: 0; }
+  p { margin: 0 0 12px; }
+  .lede { font-size: 1.15rem; color: var(--ink-2); max-width: 720px; }
+  .muted { color: var(--ink-2); }
+  .links { margin-top: 20px; display: flex; gap: 20px; flex-wrap: wrap; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--ring);
+    border-radius: 12px;
+    padding: 20px 22px;
+  }
+  code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.88em; }
+  code { background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+
+  /* stat tiles */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 36px; }
+  .tile .label { color: var(--ink-2); font-size: 0.9rem; }
+  .tile .value { font-size: 2rem; font-weight: 600; line-height: 1.2; margin: 4px 0 2px; white-space: nowrap; }
+  .tile .note { color: var(--ink-2); font-size: 0.85rem; }
+
+  /* lineage */
+  .lineage { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-items: stretch; margin-top: 16px; }
+  .lane { display: flex; flex-direction: column; gap: 8px; }
+  .lane-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); margin-bottom: 2px; }
+  .node {
+    background: var(--surface);
+    border: 1px solid var(--ring);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    overflow-wrap: break-word;
+  }
+  .node.seed { border-style: dashed; }
+  .node.gate { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .node.plan { color: var(--ink-2); border-style: dotted; }
+  .node.hl { background: var(--accent-wash); border-color: var(--accent); }
+  .legend-row { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; font-size: 0.85rem; color: var(--ink-2); }
+  .legend-row span::before { content: ""; display: inline-block; width: 18px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--ink-2); }
+  .legend-row .l-seed::before { border-style: dashed; }
+  .legend-row .l-gate::before { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .legend-row .l-plan::before { border-style: dotted; }
+
+  /* chart */
+  .chart-card { margin-top: 16px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .chart-wrap { position: relative; margin-top: 12px; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .xlab { fill: var(--ink-2); font-size: 11px; }
+  .vlab { fill: var(--ink); font-size: 12px; font-weight: 600; }
+  .grid { stroke: var(--hair); stroke-width: 1; }
+  .base { stroke: var(--axis); stroke-width: 1; }
+  .bar { fill: var(--accent); }
+  .hit { fill: transparent; cursor: default; }
+  .hit:focus { outline: none; }
+  .col.active .bar, .col:focus-within .bar { filter: brightness(1.12); }
+  .tip {
+    position: absolute; pointer-events: none; opacity: 0; transition: opacity 0.1s;
+    background: var(--surface); border: 1px solid var(--ring); border-radius: 8px;
+    padding: 8px 10px; font-size: 0.85rem; box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    max-width: 260px; transform: translate(-50%, -100%);
+  }
+  .tip.on { opacity: 1; }
+  .tip b { display: block; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--hair); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* steps */
+  .steps { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+  .step { display: grid; grid-template-columns: 44px 1fr; gap: 14px; }
+  .step-no {
+    width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--accent-wash); color: var(--ink); font-weight: 600; font-size: 0.95rem;
+  }
+  .step-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+  .delta { font-size: 0.9rem; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .delta b { color: var(--good); }
+  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 6px 14px; margin-top: 12px; font-size: 0.95rem; }
+  .kv dt { color: var(--ink-2); }
+  .kv dd { margin: 0; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .flow .node { display: inline-block; }
+  .arrow { color: var(--ink-2); }
+
+  /* checks */
+  .checks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
+  .checks ul { margin: 8px 0 0; padding-left: 18px; }
+  .checks li { margin: 3px 0; }
+  .pass { color: var(--good); font-weight: 600; }
+
+  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .cols2 ul { margin: 8px 0 0; padding-left: 18px; }
+
+  footer { margin-top: 72px; color: var(--ink-2); font-size: 0.9rem; }
+
+  @media (max-width: 760px) {
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+    .tile .value { font-size: 1.6rem; }
+    .lineage { grid-template-columns: 1fr; }
+    .checks, .cols2 { grid-template-columns: 1fr; }
+    .step { grid-template-columns: 1fr; }
+    .kv { grid-template-columns: 1fr; }
+    .kv dt { margin-top: 6px; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="muted">Data warehouse portfolio · Lucas Bannink</p>
+  <h1>Rebuilding Scorito fantasy points from public match data, to the last point</h1>
+  <p class="lede">
+    Scorito scores every Eredivisie and Eerste Divisie player each matchday. I rebuilt those points
+    in Snowflake and dbt from public FBref match data, and reconciled every player against Scorito's
+    official totals. The reconciliation is part of the pipeline: if a new data load makes any player
+    differ without a documented reason, the build fails.
+  </p>
+  <div class="links">
+    <a href="dbt-docs.html">Full dbt docs and lineage graph</a>
+    <a href="https://github.com/LBannink/scorito-dbt-snowflake">Code on GitHub</a>
+  </div>
+
+  <div class="tiles">
+    <div class="card tile">
+      <div class="label">Eredivisie players reconciled</div>
+      <div class="value">396 / 396</div>
+      <div class="note">394 exact, 2 explained</div>
+    </div>
+    <div class="card tile">
+      <div class="label">Exact at the start</div>
+      <div class="value">93%</div>
+      <div class="note">349 of 376 players</div>
+    </div>
+    <div class="card tile">
+      <div class="label">Automated dbt tests</div>
+      <div class="value">43</div>
+      <div class="note">run on every build</div>
+    </div>
+    <div class="card tile">
+      <div class="label">Players matched across sources</div>
+      <div class="value">100%</div>
+      <div class="note">both leagues, no shared ids</div>
+    </div>
+  </div>
+</header>
+
+<section>
+  <h2>Why this is harder than it looks</h2>
+  <p>
+    Scorito publishes points per player, not how they were earned. FBref publishes what happened in
+    each match. The two sources share no player ids, spell names differently, and come from different
+    data providers, so they sometimes disagree about who scored, who assisted, or whether a card was
+    given. Reconstructing the points means joining the sources reliably, encoding Scorito's scoring
+    rules, and then explaining every remaining difference, player by player.
+  </p>
+</section>
+
+<section>
+  <h2>Architecture</h2>
+  <p class="muted">Medallion layers in Snowflake, transformations and tests in dbt. Click through to the
+    <a href="dbt-docs.html">dbt docs</a> for the full lineage graph and every column.</p>
+  <div class="lineage" aria-label="Data lineage from sources to the quality gate">
+    <div class="lane">
+      <div class="lane-title">Sources</div>
+      <div class="node">FBref (soccerdata): season stats, match stats, lineups, events, schedule</div>
+      <div class="node">Scorito API: players, teams, points per market</div>
+      <div class="node">football-data.org: match results</div>
+    </div>
+    <div class="lane">
+      <div class="lane-title">Bronze · RAW</div>
+      <div class="node">bronze_fbref_match_stats</div>
+      <div class="node">bronze_fbref_events</div>
+      <div class="node">bronze_fbref_lineup / schedule / player_stats</div>
+      <div class="node">bronze_scorito_players / teams</div>
+      <div class="node">bronze_scorito_market_history</div>
+      <div class="node">bronze_match_results</div>
+    </div>
+    <div class="lane">
+      <div class="lane-title">Silver · cleaned</div>
+      <div class="node">silver_fbref_match_stats</div>
+      <div class="node">silver_fbref_events</div>
+      <div class="node">silver_fbref_lineup / schedule / stats</div>
+      <div class="node">silver_scorito_players / teams</div>
+      <div class="node">silver_scorito_history</div>
+      <div class="node seed">seeds: player_name_overrides, position_changes, goal_corrections, known_discrepancies</div>
+    </div>
+    <div class="lane">
+      <div class="lane-title">Silver · integration</div>
+      <div class="node">silver_player_match</div>
+      <div class="node">silver_scorito_points_per_game</div>
+      <div class="node gate">silver_scorito_reconciliation</div>
+    </div>
+    <div class="lane">
+      <div class="lane-title">Gold · next</div>
+      <div class="node plan">points per million</div>
+      <div class="node plan">points by category</div>
+      <div class="node plan">team picker dashboard</div>
+    </div>
+  </div>
+  <div class="legend-row" aria-hidden="true">
+    <span>model or table</span>
+    <span class="l-seed">seed: business rule in version control</span>
+    <span class="l-gate">quality gate</span>
+    <span class="l-plan">planned</span>
+  </div>
+</section>
+
+<section>
+  <h2>From 93% to every player explained</h2>
+  <div class="card chart-card">
+    <div class="chart-head">
+      <h3>Unexplained Eredivisie mismatches after each step</h3>
+      <span class="muted" style="font-size:0.9rem">players whose season total differs from Scorito</span>
+    </div>
+    <div class="chart-wrap" id="chart"></div>
+    <details>
+      <summary>Show as table</summary>
+      <table id="chart-table">
+        <thead><tr><th>Step</th><th class="num">Unexplained</th><th class="num">Players compared</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </details>
+  </div>
+
+  <div class="steps">
+
+    <article class="step">
+      <div class="step-no">0</div>
+      <div class="card">
+        <div class="step-head"><h3>Baseline: points per match from FBref</h3><span class="delta">27 unexplained of 376</span></div>
+        <dl class="kv">
+          <dt>Built</dt><dd>Scorito's scoring rules per position (playing time, goals, assists, clean sheet, goals conceded, cards, penalties, late-sub doubling) applied per player per match, summed per season.</dd>
+          <dt>Lesson</dt><dd>Reconcile at the right grain: per player and competition, not per team, otherwise transferred players show up as false mismatches.</dd>
+          <dt>Lineage</dt><dd class="flow"><span class="node">silver_fbref_match_stats</span><span class="arrow">→</span><span class="node">silver_scorito_points_per_game</span><span class="arrow">→</span><span class="node gate">silver_scorito_reconciliation</span></dd>
+        </dl>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="step-no">1</div>
+      <div class="card">
+        <div class="step-head"><h3>Own goals came from a source we didn't have</h3><span class="delta">27 → <b>11</b></span></div>
+        <dl class="kv">
+          <dt>Signal</dt><dd>15 players from different clubs and positions were all exactly 32 points too high. A constant across positions pointed to one position-independent rule: the own goal, −32.</dd>
+          <dt>Root cause</dt><dd>FBref's match stats have no own-goal column for these leagues. The match events do.</dd>
+          <dt>Fix</dt><dd>New bronze table from FBref match events (43 own goals in both leagues), deducted per player per match. One own goal Scorito credits to the shooter instead (Tjoe-A-On → Baouf) is handled in the <code>goal_corrections</code> seed.</dd>
+          <dt>Lineage</dt><dd class="flow"><span class="node hl">bronze_fbref_events</span><span class="arrow">→</span><span class="node hl">silver_fbref_events</span><span class="arrow">→</span><span class="node">points_per_game</span><span class="node seed">goal_corrections</span></dd>
+          <dt>Check</dt><dd>Event types limited to known values; every correction must line up with a real player in that match.</dd>
+        </dl>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="step-no">2</div>
+      <div class="card">
+        <div class="step-head"><h3>Scorito changes positions mid-season</h3><span class="delta">11 → <b>6</b></span></div>
+        <dl class="kv">
+          <dt>Signal</dt><dd>Forwards like Mito and Edvardsen were too high by amounts no single scoring event explains.</dd>
+          <dt>Root cause</dt><dd>Scorito moved eight players to another line from matchday 3 (e.g. forward → midfielder), which changes the value of every goal, assist, clean sheet and goal conceded.</dd>
+          <dt>Fix</dt><dd>A <code>position_changes</code> seed with old position, new position and first round; the model picks the position per match.</dd>
+          <dt>Lineage</dt><dd class="flow"><span class="node seed">position_changes</span><span class="arrow">+</span><span class="node">silver_fbref_schedule.round</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
+          <dt>Check</dt><dd>Positions limited to 1/2/4/8; one row per player; every player must exist in the Scorito registry.</dd>
+        </dl>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="step-no">3</div>
+      <div class="card">
+        <div class="step-head"><h3>Assists Scorito credits and FBref doesn't</h3><span class="delta">6 → <b>5</b></span></div>
+        <dl class="kv">
+          <dt>Signal</dt><dd>Kelarguioui was exactly 80 points low: two midfielder assists.</dd>
+          <dt>Root cause</dt><dd>Both goals have no assist in FBref, while Scorito's provider credits him.</dd>
+          <dt>Fix</dt><dd>Two rows in <code>goal_corrections</code>, each with a note explaining it. A useful heuristic for the rest: when Scorito has an extra assist, look first at goals without an assist in FBref.</dd>
+          <dt>Lineage</dt><dd class="flow"><span class="node seed">goal_corrections</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
+        </dl>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="step-no">4</div>
+      <div class="card">
+        <div class="step-head"><h3>One player, several positions in the registry</h3><span class="delta">5 → <b>4</b></span></div>
+        <dl class="kv">
+          <dt>Signal</dt><dd>Van Crooij was 68 points high. Scored as a midfielder, the difference disappears exactly.</dd>
+          <dt>Root cause</dt><dd>Scorito's registry has a row per club registration, and the position differs per club (forward at Sparta and NEC, midfielder at Willem II). The model picked an arbitrary row.</dd>
+          <dt>Fix</dt><dd>Take the latest registration. The uniqueness test added later found 26 more duplicated players from the same cause.</dd>
+          <dt>Lineage</dt><dd class="flow"><span class="node hl">silver_scorito_players</span><span class="arrow">→</span><span class="node">silver_player_match</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
+          <dt>Check</dt><dd>One row per player per competition in the matching table.</dd>
+        </dl>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="step-no">5</div>
+      <div class="card">
+        <div class="step-head"><h3>A late substitute's own goal counts double</h3><span class="delta">4 → <b>3</b></span></div>
+        <dl class="kv">
+          <dt>Signal</dt><dd>Stengs was 32 high after the own-goal fix. He scored his own goal in the 98th minute after coming on.</dd>
+          <dt>Root cause</dt><dd>Scorito doubles goals and assists for substitutes under 45 minutes, and the penalty for an own goal too.</dd>
+          <dt>Fix</dt><dd>Apply the late-sub multiplier to own goals. Only one other player in both leagues fits the case.</dd>
+        </dl>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="step-no">6</div>
+      <div class="card">
+        <div class="step-head"><h3>Another unrecorded assist</h3><span class="delta">3 → <b>2</b></span></div>
+        <dl class="kv">
+          <dt>Signal</dt><dd>Van Bommel was exactly one forward assist (32) low.</dd>
+          <dt>Fix</dt><dd>Perišić's 35' goal against Groningen has no assist in FBref; Scorito credits Van Bommel. One more row in <code>goal_corrections</code>.</dd>
+        </dl>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="step-no">7</div>
+      <div class="card">
+        <div class="step-head"><h3>Matching every player, the same way every run</h3><span class="delta">376 → <b>396</b> players compared</span></div>
+        <dl class="kv">
+          <dt>Signal</dt><dd>20 players with points were missing from the comparison, and one player's match changed between runs.</dd>
+          <dt>Root cause</dt><dd>Players with negative points were filtered out; one player was fuzzy-matched to the wrong person (Lucas Rosa → Lucas Ocampos); matching used season-stat names while the points join on match-stat names; ties in fuzzy matching were broken arbitrarily.</dd>
+          <dt>Fix</dt><dd>Match on current match-stat names first, let manual overrides win over fuzzy matching, break ties deterministically, include negative points. All 20 new players matched exactly.</dd>
+          <dt>Lineage</dt><dd class="flow"><span class="node seed">player_name_overrides</span><span class="arrow">→</span><span class="node hl">silver_player_match</span><span class="arrow">→</span><span class="node">points_per_game</span></dd>
+          <dt>Check</dt><dd>Every override must exist in FBref; every Scorito player must be estimated or the gate fails.</dd>
+        </dl>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="step-no">8</div>
+      <div class="card">
+        <div class="step-head"><h3>Knowing when not to fix the data</h3><span class="delta">2 → <b>0</b> unexplained</span></div>
+        <dl class="kv">
+          <dt>Signal</dt><dd>Van Vianen and Leonardo were both exactly one yellow card (−24) low.</dd>
+          <dt>Root cause</dt><dd>Both cards were really given: FBref, Flashscore and eredivisie.nl have them. Opta, which feeds Scorito and ESPN, does not.</dd>
+          <dt>Decision</dt><dd>Not corrected, because our data is right. Documented in a <code>known_discrepancies</code> seed with the reason; the reconciliation marks them <em>explained</em> as long as the difference stays exactly that.</dd>
+          <dt>Lineage</dt><dd class="flow"><span class="node seed">known_discrepancies</span><span class="arrow">→</span><span class="node gate">silver_scorito_reconciliation</span></dd>
+        </dl>
+      </div>
+    </article>
+
+  </div>
+</section>
+
+<section>
+  <h2>Guardrails: 43 tests on every build</h2>
+  <p class="muted">Each fix above is protected by a test, so a new data load can't quietly undo it.</p>
+  <div class="checks">
+    <div class="card">
+      <h3>Grain and keys</h3>
+      <ul>
+        <li>One row per player per match in the points model</li>
+        <li>One row per player per competition in matching and reconciliation</li>
+        <li>One row per match in the schedule; required keys never null</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Valid values</h3>
+      <ul>
+        <li>Scorito positions 1/2/4/8 and their scoring tiers</li>
+        <li>Match types, event types, reconciliation statuses</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Seeds are trustworthy</h3>
+      <ul>
+        <li>Overrides, position changes and known discrepancies point to real Scorito players</li>
+        <li>Every goal correction lines up with a real player in that match</li>
+        <li>Every name override exists in FBref</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>The quality gate</h3>
+      <ul>
+        <li><span class="pass">Error</span> if any Eredivisie player differs from Scorito without a documented reason</li>
+        <li>Warning for the Eerste Divisie while it is still being reconciled</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Engineering choices</h2>
+  <div class="cols2">
+    <div class="card">
+      <h3>In place</h3>
+      <ul>
+        <li>Business rules as version-controlled, tested seeds, each correction with a note</li>
+        <li>Model and column descriptions persisted to Snowflake as comments</li>
+        <li>Deterministic matching: same input, same output</li>
+        <li>Credentials only in environment files, never in code or git</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Next</h3>
+      <ul>
+        <li>Eerste Divisie: 302 of 345 regular-club players exact; reserve (Jong) teams scored differently and still out of scope</li>
+        <li>Gold layer: points per million and points by category, with a dashboard for picking a team</li>
+        <li>Load through Snowflake stages and <code>COPY INTO</code> instead of pandas, and run <code>dbt build</code> in CI</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Data: FBref via soccerdata, Scorito, football-data.org. Season 2026-2027, through matchday 15.
+</footer>
+
+</main>
+
+<script>
+document.querySelectorAll(".node").forEach(n => {
+  n.innerHTML = n.innerHTML.replace(/_/g, "_<wbr>");
+});
+
+(function () {
+  const steps = [
+    { short: "Start",       name: "Baseline",                         v: 27, n: 376 },
+    { short: "Own goals",   name: "Own goals from match events",      v: 11, n: 376 },
+    { short: "Positions",   name: "Mid-season position changes",      v: 6,  n: 376 },
+    { short: "Assists",     name: "Assists Scorito credits",          v: 5,  n: 376 },
+    { short: "Registry",    name: "Latest registry position",         v: 4,  n: 376 },
+    { short: "Late-sub OG", name: "Late-sub own goal doubled",        v: 3,  n: 376 },
+    { short: "Assist",      name: "Another unrecorded assist",        v: 2,  n: 376 },
+    { short: "Matching",    name: "All players matched (+20)",        v: 2,  n: 396 },
+    { short: "Opta cards",  name: "Two Opta-only cards documented",   v: 0,  n: 396 },
+  ];
+
+  const tbody = document.querySelector("#chart-table tbody");
+  steps.forEach(s => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${s.name}</td><td class="num">${s.v}</td><td class="num">${s.n}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  const W = 880, H = 260, m = { t: 18, r: 8, b: 40, l: 34 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const max = 30, band = iw / steps.length, bw = Math.min(24, band * 0.5);
+  const y = v => m.t + ih - (v / max) * ih;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Unexplained Eredivisie mismatches fall from 27 at the start to 0 after the last step");
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(ns, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+
+  [0, 10, 20, 30].forEach(t => {
+    if (t > 0) svg.appendChild(el("line", { class: "grid", x1: m.l, x2: W - m.r, y1: y(t), y2: y(t) }));
+    svg.appendChild(el("text", { class: "tick", x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, t));
+  });
+  svg.appendChild(el("line", { class: "base", x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }));
+
+  const wrap = document.getElementById("chart");
+  const tip = document.createElement("div");
+  tip.className = "tip";
+  tip.setAttribute("role", "status");
+
+  steps.forEach((s, i) => {
+    const cx = m.l + band * i + band / 2;
+    const g = el("g", { class: "col" });
+    if (s.v > 0) {
+      const top = y(s.v), h = y(0) - top, r = Math.min(4, h);
+      const x0 = cx - bw / 2, x1 = cx + bw / 2;
+      g.appendChild(el("path", {
+        class: "bar",
+        d: `M${x0},${y(0)} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x1 - r} Q${x1},${top} ${x1},${top + r} V${y(0)} Z`
+      }));
+    }
+    if (i === 0 || i === steps.length - 1) {
+      g.appendChild(el("text", { class: "vlab", x: cx, y: y(s.v) - 7, "text-anchor": "middle" }, s.v));
+    }
+    g.appendChild(el("text", { class: "xlab", x: cx, y: H - m.b + 18, "text-anchor": "middle" }, s.short));
+    const hit = el("rect", { class: "hit", x: m.l + band * i, y: m.t, width: band, height: ih + 6, tabindex: 0 });
+    hit.setAttribute("aria-label", `${s.name}: ${s.v} unexplained of ${s.n} players`);
+    const show = () => {
+      g.classList.add("active");
+      const box = svg.getBoundingClientRect(), scale = box.width / W;
+      tip.innerHTML = `<b>${s.name}</b>${s.v} unexplained of ${s.n} players`;
+      tip.style.left = (cx * scale) + "px";
+      tip.style.top = (Math.min(y(s.v), y(0) - 20) * scale - 10) + "px";
+      tip.classList.add("on");
+    };
+    const hide = () => { g.classList.remove("active"); tip.classList.remove("on"); };
+    hit.addEventListener("mouseenter", show);
+    hit.addEventListener("mouseleave", hide);
+    hit.addEventListener("focus", show);
+    hit.addEventListener("blur", hide);
+    g.appendChild(hit);
+    svg.appendChild(g);
+  });
+
+  wrap.appendChild(svg);
+  wrap.appendChild(tip);
+})();
+</script>
+</body>
+</html>
